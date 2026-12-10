@@ -3,9 +3,10 @@ using MongoDB.Driver;
 namespace TryCatchers.Api.Infrastructure.Mongo;
 
 /// <summary>
-/// Creates the MongoDB indexes required by the agreed collection invariants before the
-/// application starts accepting requests. Hosted services start before Kestrel listens,
-/// so no write can reach a collection without its indexes in place.
+/// Crea los índices de MongoDB requeridos por los invariantes de colección acordados antes de que
+/// la aplicación comience a aceptar solicitudes. Los servicios alojados se inician antes de que Kestrel 
+/// comience a escuchar; por lo tanto, ninguna operación de escritura puede llegar a una colección sin que 
+/// sus índices estén ya establecidos.
 /// </summary>
 internal sealed class MongoIndexHostedService(
     IMongoDatabase database,
