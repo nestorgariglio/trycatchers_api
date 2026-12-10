@@ -15,7 +15,6 @@ Backend del sistema de reserva y gestión de turnos y servicios.
 ## Arranque rápido
 
 1. Copiar `.env.example` a `.env` (o configurar las variables equivalentes en entorno/User Secrets) con los datos reales de conexión, JWT y seed inicial.
-   En entorno `Development` la API carga automáticamente el `.env` de la raíz del repo como configuración de **menor precedencia**: las variables de entorno reales y los `appsettings*.json` siempre ganan.
 2. Restaurar y compilar:
 
 ```bash

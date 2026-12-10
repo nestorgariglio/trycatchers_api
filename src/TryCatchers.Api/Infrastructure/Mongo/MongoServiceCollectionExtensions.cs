@@ -1,37 +1,17 @@
-using MongoDB.Driver;
-
 namespace TryCatchers.Api.Infrastructure.Mongo;
 
 public static class MongoServiceCollectionExtensions
 {
-    public static IServiceCollection AddMongo(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// Registers the startup task that creates the MongoDB indexes required by the contracts.
+    /// Must be called after the MongoDB client and database are registered, and before the seeds,
+    /// so index creation runs before the first seed write.
+    /// </summary>
+    public static IServiceCollection AddMongoIndexes(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(configuration);
 
-        var options = new MongoOptions
-        {
-            ConnectionString = configuration[MongoOptions.ConnectionStringKey] ?? string.Empty,
-            DatabaseName = configuration[MongoOptions.DatabaseNameKey] ?? string.Empty
-        };
-
-        if (string.IsNullOrWhiteSpace(options.ConnectionString))
-        {
-            throw new InvalidOperationException(
-                $"Missing required configuration '{MongoOptions.ConnectionStringKey}'.");
-        }
-
-        if (string.IsNullOrWhiteSpace(options.DatabaseName))
-        {
-            throw new InvalidOperationException(
-                $"Missing required configuration '{MongoOptions.DatabaseNameKey}'.");
-        }
-
-        services.AddSingleton(options);
-        services.AddSingleton<IMongoClient>(_ => new MongoClient(options.ConnectionString));
-        services.AddSingleton(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(options.DatabaseName));
         services.AddHostedService<MongoIndexHostedService>();
-
         return services;
     }
 }
