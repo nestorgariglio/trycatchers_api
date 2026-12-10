@@ -11,8 +11,8 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddOpenApi();
 builder.Services.AddMongo(builder.Configuration);
-// Registered after AddMongo so index creation runs before the first users write.
-builder.Services.AddAdminSeed();
+// Registered after AddMongo so index creation runs before the first seed write.
+builder.Services.AddSeeding();
 
 var app = builder.Build();
 

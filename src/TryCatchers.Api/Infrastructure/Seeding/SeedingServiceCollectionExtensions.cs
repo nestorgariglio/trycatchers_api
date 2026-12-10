@@ -3,14 +3,15 @@ namespace TryCatchers.Api.Infrastructure.Seeding;
 public static class SeedingServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the initial Admin seed. Must be called after <c>AddMongo</c> so the index
-    /// hosted service runs first and the unique index on <c>users.email</c> exists.
+    /// Registers the idempotent startup seeds (initial Admin and default business settings).
+    /// Must be called after <c>AddMongo</c> so the index hosted service runs first.
     /// </summary>
-    public static IServiceCollection AddAdminSeed(this IServiceCollection services)
+    public static IServiceCollection AddSeeding(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddHostedService<AdminSeederHostedService>();
+        services.AddHostedService<BusinessSettingsSeederHostedService>();
         return services;
     }
 }
