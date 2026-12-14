@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using TryCatchers.Api.Configuration;
 using TryCatchers.Api.Middleware;
+using TryCatchers.Application;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
+using TryCatchers.Infrastructure.Auth;
 using TryCatchers.Infrastructure.Configuration;
 using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Mongo;
@@ -39,11 +41,15 @@ builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
 
+builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
+builder.Services.AddApplication();
 builder.Services.AddMongoDb();
 // Registered after AddMongoDb so index creation runs before the first seed write.
 builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
+builder.Services.AddAuthInfrastructure();
+builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
 var app = builder.Build();
@@ -64,6 +70,10 @@ else
 }
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
 
 app.MapGet("/api/health", async (IMongoHealthChecker healthChecker, CancellationToken cancellationToken) =>
 {
