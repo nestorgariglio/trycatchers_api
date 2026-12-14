@@ -16,6 +16,7 @@ public static class ErrorHandlingRegistration
 
         services.PostConfigure<ApiBehaviorOptions>(options =>
         {
+            options.SuppressMapClientErrors = true;
             options.InvalidModelStateResponseFactory = context =>
                 new BadRequestObjectResult(ApiErrorMapper.FromModelState(context.ModelState));
         });
