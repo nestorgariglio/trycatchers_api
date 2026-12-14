@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 
-namespace TryCatchers.Api.Infrastructure.Mongo;
+namespace TryCatchers.Infrastructure.Mongo;
 
 /// <summary>
 /// Crea los índices de MongoDB requeridos por los invariantes de colección acordados antes de que

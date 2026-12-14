@@ -1,4 +1,6 @@
-namespace TryCatchers.Api.Infrastructure.Mongo;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace TryCatchers.Infrastructure.Mongo;
 
 public static class MongoServiceCollectionExtensions
 {

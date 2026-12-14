@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 
-namespace TryCatchers.Api.Configuration;
+namespace TryCatchers.Infrastructure.Configuration;
 
 public sealed class MongoDbOptions
 {

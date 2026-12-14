@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using TryCatchers.Api.Infrastructure.Mongo;
+using TryCatchers.Infrastructure.Mongo;
 
-namespace TryCatchers.Api.Infrastructure.Seeding;
+namespace TryCatchers.Infrastructure.Seeding;
 
 /// <summary>
 /// Creates the default singleton <c>business_settings</c> document when the collection is empty,

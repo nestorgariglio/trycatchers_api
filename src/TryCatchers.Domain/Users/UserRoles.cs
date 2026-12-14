@@ -1,4 +1,4 @@
-namespace TryCatchers.Api.Domain;
+namespace TryCatchers.Domain.Users;
 
 /// <summary>
 /// Role names as persisted in <c>users.role</c> and emitted in the JWT. Keep the spelling

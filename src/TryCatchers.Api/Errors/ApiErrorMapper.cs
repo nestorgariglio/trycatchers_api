@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using TryCatchers.Application.Exceptions;
 
-namespace TryCatchers.Api.Exceptions;
+namespace TryCatchers.Api.Errors;
 
 /// <summary>
 /// Centralizes creation and serialization of standard { code, message, details } API error responses.

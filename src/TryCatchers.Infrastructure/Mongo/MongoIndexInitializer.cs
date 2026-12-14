@@ -1,7 +1,7 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace TryCatchers.Api.Infrastructure.Mongo
+namespace TryCatchers.Infrastructure.Mongo
 {
     public static class MongoIndexInitializer
     {

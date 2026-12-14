@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using TryCatchers.Api.Configuration;
-using TryCatchers.Api.Exceptions;
-using TryCatchers.Api.Health;
-using TryCatchers.Api.Infrastructure.Mongo;
-using TryCatchers.Api.Infrastructure.Seeding;
 using TryCatchers.Api.Middleware;
+using TryCatchers.Application.Exceptions;
+using TryCatchers.Application.Health;
+using TryCatchers.Infrastructure.Configuration;
+using TryCatchers.Infrastructure.Health;
+using TryCatchers.Infrastructure.Mongo;
+using TryCatchers.Infrastructure.Seeding;
 
 DotEnvLoader.LoadFromDefaultLocations();
 

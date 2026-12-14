@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using TryCatchers.Api.Exceptions;
+using TryCatchers.Api.Errors;
 using TryCatchers.Api.Middleware;
 
 namespace TryCatchers.Api.Configuration;

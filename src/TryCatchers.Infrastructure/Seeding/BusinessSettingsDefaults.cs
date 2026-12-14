@@ -1,6 +1,6 @@
 using MongoDB.Bson;
 
-namespace TryCatchers.Api.Infrastructure.Seeding;
+namespace TryCatchers.Infrastructure.Seeding;
 
 /// <summary>
 /// Default values for the singleton <c>business_settings</c> document required by the ERS.

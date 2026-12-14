@@ -1,4 +1,6 @@
-namespace TryCatchers.Api.Infrastructure.Seeding;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace TryCatchers.Infrastructure.Seeding;
 
 public static class SeedingServiceCollectionExtensions
 {

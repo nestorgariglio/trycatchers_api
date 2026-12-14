@@ -15,8 +15,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
-using TryCatchers.Api.Exceptions;
-using TryCatchers.Api.Health;
+using TryCatchers.Application.Exceptions;
+using TryCatchers.Application.Health;
 using TryCatchers.Api.Middleware;
 
 namespace TryCatchers.Api.Tests.Integration;
