@@ -1,4 +1,4 @@
-namespace TryCatchers.Api.Configuration;
+namespace TryCatchers.Infrastructure.Configuration;
 
 /// <summary>
 /// Loads key-value pairs from a local .env file into process environment variables

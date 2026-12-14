@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/TryCatchers.Api/TryCatchers.Api.csproj" />
+    <Project Path="src/TryCatchers.Application/TryCatchers.Application.csproj" />
+    <Project Path="src/TryCatchers.Domain/TryCatchers.Domain.csproj" />
+    <Project Path="src/TryCatchers.Infrastructure/TryCatchers.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TryCatchers.Api.Tests/TryCatchers.Api.Tests.csproj" />

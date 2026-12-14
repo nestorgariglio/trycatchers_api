@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using TryCatchers.Application.Health;
 
-namespace TryCatchers.Api.Health;
+namespace TryCatchers.Infrastructure.Health;
 
 /// <summary>
 /// Pings the configured MongoDB database with a bounded timeout.

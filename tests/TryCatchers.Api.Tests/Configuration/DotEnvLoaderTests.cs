@@ -1,4 +1,4 @@
-using TryCatchers.Api.Configuration;
+using TryCatchers.Infrastructure.Configuration;
 
 namespace TryCatchers.Api.Tests.Configuration;
 

@@ -1,4 +1,4 @@
-namespace TryCatchers.Api.Exceptions;
+namespace TryCatchers.Application.Exceptions;
 
 /// <summary>
 /// Standard HTTP error payload agreed across API and frontend contracts.

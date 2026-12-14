@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using TryCatchers.Api.Domain;
-using TryCatchers.Api.Infrastructure.Mongo;
+using TryCatchers.Domain.Users;
+using TryCatchers.Infrastructure.Mongo;
 
-namespace TryCatchers.Api.Infrastructure.Seeding;
+namespace TryCatchers.Infrastructure.Seeding;
 
 /// <summary>
 /// Creates the initial <c>Admin</c> user when the <c>users</c> collection has none, as required by

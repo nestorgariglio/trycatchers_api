@@ -1,4 +1,6 @@
-namespace TryCatchers.Api.Infrastructure.Seeding;
+using Microsoft.Extensions.Configuration;
+
+namespace TryCatchers.Infrastructure.Seeding;
 
 /// <summary>
 /// Credentials for the initial <c>Admin</c> created on startup when no Admin exists.

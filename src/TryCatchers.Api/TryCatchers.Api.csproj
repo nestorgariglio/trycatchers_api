@@ -8,8 +8,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
-    <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.1.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TryCatchers.Application\TryCatchers.Application.csproj" />
+    <ProjectReference Include="..\TryCatchers.Infrastructure\TryCatchers.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
