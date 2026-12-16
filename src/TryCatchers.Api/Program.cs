@@ -3,11 +3,13 @@ using TryCatchers.Api.Configuration;
 using TryCatchers.Api.Exceptions;
 using TryCatchers.Api.Health;
 using TryCatchers.Api.Middleware;
+using TryCatchers.Api.Repositories;
+using TryCatchers.Api.Services;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
 var builder = WebApplication.CreateBuilder(args);
-
+builder.Services.AddControllers();
 const string CorsPolicyName = "FrontendCors";
 
 builder.Services.AddCors();
@@ -37,15 +39,16 @@ builder.Services.AddOpenApi(options =>
 
 builder.Services.AddApiErrorHandling();
 builder.Services.AddMongoDb();
+builder.Services.AddScoped<IBusinessSettingsRepository, BusinessSettingsRepository>();
+builder.Services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
 var app = builder.Build();
-
+app.MapControllers();
 app.UseCors(CorsPolicyName);
 
 if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
+{    app.MapOpenApi();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "TryCatchers API v1");
