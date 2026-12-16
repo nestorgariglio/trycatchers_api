@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using TryCatchers.Api.DTOs;
-using TryCatchers.Api.Services;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using TryCatchers.Application.Auth;
+using TryCatchers.Application.BusinessSettings.DTOs;
+using TryCatchers.Application.BusinessSettings.Interfaces;
+using TryCatchers.Application.Exceptions;
 
 namespace TryCatchers.Api.Controllers;
 
@@ -16,36 +19,32 @@ public class BusinessSettingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> Get()
+    [AllowAnonymous]
+    public async Task<IActionResult> Get(
+        CancellationToken cancellationToken)
     {
-        var settings = await _service.GetAsync();
+        var settings = await _service.GetAsync(cancellationToken);
 
         if (settings is null)
         {
-            return NotFound(new
-            {
-                message = "No se encontró la configuración del negocio."
-            });
+            throw new NotFoundException(
+                "BUSINESS_SETTINGS_NOT_FOUND",
+                "No se encontró la configuración del negocio.");
         }
 
         return Ok(settings);
     }
 
     [HttpPut]
+    [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
     public async Task<IActionResult> Update(
-        [FromBody] UpdateBusinessSettingsRequest request)
+        [FromBody] UpdateBusinessSettingsRequest request,
+        CancellationToken cancellationToken)
     {
-        var errors = await _service.UpdateAsync(request);
+        var updatedSettings = await _service.UpdateAsync(
+            request,
+            cancellationToken);
 
-        if (errors.Count > 0)
-        {
-            return BadRequest(new
-            {
-                message = "La configuración contiene errores.",
-                errors
-            });
-        }
-
-        return NoContent();
+        return Ok(updatedSettings);
     }
 }

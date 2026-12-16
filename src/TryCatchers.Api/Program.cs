@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using TryCatchers.Api.Configuration;
 using TryCatchers.Api.Middleware;
-using TryCatchers.Api.Repositories;
-using TryCatchers.Api.Services;
 using TryCatchers.Application;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
@@ -12,6 +10,9 @@ using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Mongo;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
+using TryCatchers.Infrastructure.ServiceCategories;
+using TryCatchers.Infrastructure.Services;
+using TryCatchers.Infrastructure.BusinessSettings;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
@@ -47,13 +48,14 @@ builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApplication();
 builder.Services.AddMongoDb();
-builder.Services.AddScoped<IBusinessSettingsRepository, BusinessSettingsRepository>();
-builder.Services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
+builder.Services.AddBusinessSettingsInfrastructure();
 // Registered after AddMongoDb so index creation runs before the first seed write.
 builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddProfessionalsInfrastructure();
+builder.Services.AddServiceCategoriesInfrastructure();
+builder.Services.AddServicesInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
