@@ -1,4 +1,4 @@
-namespace TryCatchers.Api.Health;
+namespace TryCatchers.Application.Health;
 
 /// <summary>
 /// Verifies connectivity to the configured MongoDB deployment.

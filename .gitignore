@@ -9,6 +9,9 @@
 !.env.example
 appsettings.*.local.json
 
+# Local AI tooling artifacts (generated, contain machine-specific absolute paths)
+.atl/
+
 # User-specific files
 *.rsuser
 *.suo

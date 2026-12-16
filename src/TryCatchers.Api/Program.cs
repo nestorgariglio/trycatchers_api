@@ -1,15 +1,21 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using TryCatchers.Api.Configuration;
-using TryCatchers.Api.Exceptions;
-using TryCatchers.Api.Health;
 using TryCatchers.Api.Middleware;
 using TryCatchers.Api.Repositories;
 using TryCatchers.Api.Services;
+using TryCatchers.Application;
+using TryCatchers.Application.Exceptions;
+using TryCatchers.Application.Health;
+using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Configuration;
+using TryCatchers.Infrastructure.Health;
+using TryCatchers.Infrastructure.Mongo;
+using TryCatchers.Infrastructure.Professionals;
+using TryCatchers.Infrastructure.Seeding;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddControllers();
 const string CorsPolicyName = "FrontendCors";
 
 builder.Services.AddCors();
@@ -37,18 +43,26 @@ builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
 
+builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
+builder.Services.AddApplication();
 builder.Services.AddMongoDb();
 builder.Services.AddScoped<IBusinessSettingsRepository, BusinessSettingsRepository>();
 builder.Services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
+// Registered after AddMongoDb so index creation runs before the first seed write.
+builder.Services.AddMongoIndexes();
+builder.Services.AddSeeding();
+builder.Services.AddAuthInfrastructure();
+builder.Services.AddProfessionalsInfrastructure();
+builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
 var app = builder.Build();
-app.MapControllers();
 app.UseCors(CorsPolicyName);
 
 if (app.Environment.IsDevelopment())
-{    app.MapOpenApi();
+{
+    app.MapOpenApi();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "TryCatchers API v1");
@@ -60,6 +74,10 @@ else
 }
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
 
 app.MapGet("/api/health", async (IMongoHealthChecker healthChecker, CancellationToken cancellationToken) =>
 {

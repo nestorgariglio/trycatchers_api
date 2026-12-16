@@ -15,8 +15,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
-using TryCatchers.Api.Exceptions;
-using TryCatchers.Api.Health;
+using TryCatchers.Application.Exceptions;
+using TryCatchers.Application.Health;
 using TryCatchers.Api.Middleware;
 
 namespace TryCatchers.Api.Tests.Integration;
@@ -36,6 +36,8 @@ public class ApiFoundationTests
                 {
                     ["MONGODB_URI"] = "mongodb://localhost:27017",
                     ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["JWT_SECRET"] = "test-super-secret-jwt-key-at-least-32-chars!",
+                    ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000,https://trycatchers.example.com"
                 });
             });

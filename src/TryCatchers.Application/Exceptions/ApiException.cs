@@ -1,6 +1,4 @@
-using Microsoft.AspNetCore.Http;
-
-namespace TryCatchers.Api.Exceptions;
+namespace TryCatchers.Application.Exceptions;
 
 /// <summary>
 /// Base domain and application exception mapped directly to a standard HTTP error response.
@@ -17,16 +15,16 @@ public class ApiException(
 }
 
 public sealed class BadRequestException(string code, string message, object? details = null)
-    : ApiException(StatusCodes.Status400BadRequest, code, message, details);
+    : ApiException(400, code, message, details);
 
 public sealed class UnauthorizedException(string code, string message, object? details = null)
-    : ApiException(StatusCodes.Status401Unauthorized, code, message, details);
+    : ApiException(401, code, message, details);
 
 public sealed class ForbiddenException(string code, string message, object? details = null)
-    : ApiException(StatusCodes.Status403Forbidden, code, message, details);
+    : ApiException(403, code, message, details);
 
 public sealed class NotFoundException(string code, string message, object? details = null)
-    : ApiException(StatusCodes.Status404NotFound, code, message, details);
+    : ApiException(404, code, message, details);
 
 public sealed class ConflictException(string code, string message, object? details = null)
-    : ApiException(StatusCodes.Status409Conflict, code, message, details);
+    : ApiException(409, code, message, details);

@@ -1,0 +1,19 @@
+using Microsoft.Extensions.DependencyInjection;
+using TryCatchers.Application.Auth.Interfaces;
+using TryCatchers.Application.Auth.Services;
+using TryCatchers.Application.Professionals.Interfaces;
+using TryCatchers.Application.Professionals.Services;
+
+namespace TryCatchers.Application;
+
+public static class ApplicationServiceCollectionExtensions
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IProfessionalService, ProfessionalService>();
+        return services;
+    }
+}

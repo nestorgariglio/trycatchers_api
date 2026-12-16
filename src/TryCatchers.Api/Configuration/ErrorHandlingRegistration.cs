@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using TryCatchers.Api.Exceptions;
+using TryCatchers.Api.Errors;
 using TryCatchers.Api.Middleware;
 
 namespace TryCatchers.Api.Configuration;
@@ -16,6 +16,7 @@ public static class ErrorHandlingRegistration
 
         services.PostConfigure<ApiBehaviorOptions>(options =>
         {
+            options.SuppressMapClientErrors = true;
             options.InvalidModelStateResponseFactory = context =>
                 new BadRequestObjectResult(ApiErrorMapper.FromModelState(context.ModelState));
         });
