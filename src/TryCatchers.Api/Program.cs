@@ -10,6 +10,8 @@ using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Mongo;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
+using TryCatchers.Infrastructure.ServiceCategories;
+using TryCatchers.Infrastructure.Services;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
@@ -51,6 +53,8 @@ builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddProfessionalsInfrastructure();
+builder.Services.AddServiceCategoriesInfrastructure();
+builder.Services.AddServicesInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
