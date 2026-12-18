@@ -13,6 +13,8 @@ using TryCatchers.Infrastructure.Mongo;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
 using TryCatchers.Infrastructure.BusinessSettings;
+using TryCatchers.Infrastructure.ServiceCategories;
+using TryCatchers.Infrastructure.Services;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
@@ -54,6 +56,8 @@ builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddProfessionalsInfrastructure();
+builder.Services.AddServiceCategoriesInfrastructure();
+builder.Services.AddServicesInfrastructure();
 builder.Services.AddAvailabilityInfrastructure();
 builder.Services.AddAppointmentsInfrastructure();
 builder.Services.AddApiAuth();
