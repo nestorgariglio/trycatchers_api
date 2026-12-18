@@ -13,7 +13,13 @@ namespace TryCatchers.Infrastructure.Mongo
                 Unique("email", "ux_users_email"));
 
 
+            await EnsureAsync(database, MongoCollections.ServiceCategories, cancellationToken,
+    Unique("name", "ux_service_categories_name"));
 
+            await EnsureAsync(database, MongoCollections.Services, cancellationToken,
+                new CreateIndexModel<BsonDocument>(
+                    Builders<BsonDocument>.IndexKeys.Ascending("categoryId").Ascending("isActive"),
+                    new CreateIndexOptions { Name = "ix_services_category_active" }));
 
 
             await EnsureAsync(database, MongoCollections.Professionals, cancellationToken,
