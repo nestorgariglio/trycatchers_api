@@ -4,6 +4,7 @@ using TryCatchers.Api.Middleware;
 using TryCatchers.Application;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
+using TryCatchers.Infrastructure.Appointments;
 using TryCatchers.Infrastructure.Auth;
 using TryCatchers.Infrastructure.Availability;
 using TryCatchers.Infrastructure.Configuration;
@@ -53,6 +54,7 @@ builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddProfessionalsInfrastructure();
 builder.Services.AddAvailabilityInfrastructure();
+builder.Services.AddAppointmentsInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 

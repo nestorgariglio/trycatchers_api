@@ -1,31 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace TryCatchers.Domain.Appointments;
 
-namespace TryCatchers.Domain.Appointments;
+public sealed record AppointmentServiceSnapshot(
+    string Id,
+    string Name,
+    int DurationMinutes,
+    decimal Price);
 
-public sealed class  AppointmentSnapshots
-{
-    public sealed record AppointmentServiceSnapshot(
+public sealed record AppointmentProfessionalSnapshot(string Id, string Name);
 
-        string Id,
-        string Name,
-        int DurationMinutes,
-        decimal Price           
-        
-        );
-    public sealed record AppointmentProfesionalSnapshot(
-        
-            string Id,
-            string Name
-        );
-
-    public sealed record AppointmentClientSnapshot(
-        
-            string Id,
-            string Name,
-            string Phone
-
-        );
-
-}
+public sealed record AppointmentClientSnapshot(string? UserId, string Name, string Phone);
