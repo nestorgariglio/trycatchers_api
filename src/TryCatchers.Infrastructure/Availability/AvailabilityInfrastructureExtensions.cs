@@ -10,7 +10,7 @@ public static class AvailabilityInfrastructureExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddScoped<IAvailabilityRepository, MongoAvailabilityRepository>();
+        services.AddScoped<IAvailabilityRepository, EfAvailabilityRepository>();
         return services;
     }
 }

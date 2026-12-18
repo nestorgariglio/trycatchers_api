@@ -12,12 +12,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using MongoDB.Bson;
 using TryCatchers.Api.Tests.Auth;
 using TryCatchers.Application.Auth;
 using TryCatchers.Application.Auth.Interfaces;
 using TryCatchers.Domain.Users;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Integration;
 
@@ -34,8 +34,7 @@ public class AuthEndpointsTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = TestJwtSecret,
                     ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000"
@@ -103,7 +102,7 @@ public class AuthEndpointsTests
         var repository = new InMemoryUserRepository();
         await repository.SeedAsync(new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Existing",
             Email = "dup@example.com",
             Phone = "3794000000",
@@ -158,7 +157,7 @@ public class AuthEndpointsTests
 
         var admin = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Admin Seed",
             Email = "admin@trycatchers.local",
             Phone = null,
@@ -170,7 +169,7 @@ public class AuthEndpointsTests
 
         var disabledOp = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Disabled Op",
             Email = "op@trycatchers.local",
             Phone = "3794000001",
@@ -302,8 +301,7 @@ public class AuthEndpointsTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = "too-short"
                 });
             });
@@ -315,7 +313,7 @@ public class AuthEndpointsTests
     private static ClaimsPrincipal CreatePrincipal(string role) =>
         new(new ClaimsIdentity(
             [
-                new Claim("sub", ObjectId.GenerateNewId().ToString()),
+                new Claim("sub", IdGenerator.NewId()),
                 new Claim("role", role)
             ],
             authenticationType: "Bearer",

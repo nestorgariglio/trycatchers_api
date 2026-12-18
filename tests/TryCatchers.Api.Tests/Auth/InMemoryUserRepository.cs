@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using MongoDB.Bson;
 using TryCatchers.Application.Auth.Interfaces;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Domain.Users;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Auth;
 
@@ -69,7 +69,7 @@ internal sealed class InMemoryUserRepository : IUserRepository
         }
 
         var stored = Clone(user);
-        stored.Id = string.IsNullOrWhiteSpace(user.Id) ? ObjectId.GenerateNewId().ToString() : user.Id;
+        stored.Id = string.IsNullOrWhiteSpace(user.Id) ? IdGenerator.NewId() : user.Id;
         _usersById[stored.Id] = stored;
         return Task.FromResult(Clone(stored));
     }

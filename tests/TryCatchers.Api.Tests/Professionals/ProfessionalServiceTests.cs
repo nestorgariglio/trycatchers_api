@@ -1,8 +1,8 @@
-using MongoDB.Bson;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Professionals.DTOs;
 using TryCatchers.Application.Professionals.Services;
 using TryCatchers.Domain.Professionals;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Professionals;
 
@@ -25,7 +25,8 @@ public class ProfessionalServiceTests
         });
 
         Assert.False(string.IsNullOrWhiteSpace(created.Id));
-        Assert.True(ObjectId.TryParse(created.Id, out _));
+        Assert.Equal(24, created.Id.Length);
+        Assert.True(created.Id.All(Uri.IsHexDigit));
         Assert.Equal("Lucas Mendez", created.Name);
         Assert.Equal("Barbero Master", created.Specialty);
         Assert.Equal("+54 379 4521889", created.Phone);
@@ -73,7 +74,7 @@ public class ProfessionalServiceTests
         var repository = new InMemoryProfessionalRepository();
         var inactive = new Professional
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Camila Paredes",
             Specialty = "Estilista",
             Phone = "3794111111",
@@ -96,7 +97,7 @@ public class ProfessionalServiceTests
         Assert.False(updated.IsActive);
 
         var missingEx = await Assert.ThrowsAsync<NotFoundException>(() =>
-            service.UpdateAsync(ObjectId.GenerateNewId().ToString(), new UpdateProfessionalRequest
+            service.UpdateAsync(IdGenerator.NewId(), new UpdateProfessionalRequest
             {
                 Name = "No Existe",
                 Specialty = "Barberia",
@@ -120,7 +121,7 @@ public class ProfessionalServiceTests
         var repository = new InMemoryProfessionalRepository();
         var pro = new Professional
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Martin Gomez",
             Specialty = "Kinesiologo",
             Phone = "3794333333",

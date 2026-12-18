@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TryCatchers.Application.Auth.Interfaces;
+using TryCatchers.Infrastructure.Persistence;
+using TryCatchers.Infrastructure.Persistence.Entities;
 using TryCatchers.Infrastructure.Repositories;
 
 namespace TryCatchers.Infrastructure.Auth;
@@ -41,9 +44,23 @@ public static class AuthInfrastructureExtensions
                 "Invalid configuration: JWT_SECRET must be at least 32 bytes.")
             .ValidateOnStart();
 
+        services
+            .AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequiredUniqueChars = 1;
+            })
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<ApplicationDbContext>();
+
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IPasswordHasherService, IdentityPasswordHasherService>();
-        services.AddScoped<IUserRepository, MongoUserRepository>();
+        services.AddScoped<IUserRepository, EfUserRepository>();
 
         return services;
     }

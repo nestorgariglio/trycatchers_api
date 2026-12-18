@@ -9,7 +9,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using MongoDB.Bson;
 using TryCatchers.Api.Tests.Auth;
 using TryCatchers.Api.Tests.Professionals;
 using TryCatchers.Application.Auth.Interfaces;
@@ -17,6 +16,7 @@ using TryCatchers.Application.Professionals.Interfaces;
 using TryCatchers.Domain.Professionals;
 using TryCatchers.Domain.Users;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Integration;
 
@@ -35,8 +35,7 @@ public class ProfessionalsEndpointsTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = TestJwtSecret,
                     ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000"
@@ -72,7 +71,7 @@ public class ProfessionalsEndpointsTests
         var hasher = new IdentityPasswordHasherService();
         var user = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = role + " User",
             Email = email,
             Phone = "3794000000",
@@ -365,7 +364,7 @@ public class ProfessionalsEndpointsTests
 
         var adminToken = await SeedAndLoginAsync(client, userRepo, "admin@example.com", UserRoles.Admin);
 
-        foreach (var badId in new[] { "not-an-object-id", ObjectId.GenerateNewId().ToString() })
+        foreach (var badId in new[] { "not-an-object-id", IdGenerator.NewId() })
         {
             using var putReq = new HttpRequestMessage(HttpMethod.Put, $"/api/professionals/{badId}");
             putReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -401,7 +400,7 @@ public class ProfessionalsEndpointsTests
         Assert.Equal(HttpStatusCode.Forbidden, disabledPostRes.StatusCode);
         Assert.Equal("ACCOUNT_DISABLED", (await disabledPostRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
 
-        using var disabledPutReq = new HttpRequestMessage(HttpMethod.Put, $"/api/professionals/{ObjectId.GenerateNewId()}");
+        using var disabledPutReq = new HttpRequestMessage(HttpMethod.Put, $"/api/professionals/{IdGenerator.NewId()}");
         disabledPutReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         disabledPutReq.Content = JsonContent.Create(new
         {
@@ -413,7 +412,7 @@ public class ProfessionalsEndpointsTests
         Assert.Equal(HttpStatusCode.Forbidden, disabledPutRes.StatusCode);
         Assert.Equal("ACCOUNT_DISABLED", (await disabledPutRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
 
-        using var disabledPatchReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/professionals/{ObjectId.GenerateNewId()}/status");
+        using var disabledPatchReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/professionals/{IdGenerator.NewId()}/status");
         disabledPatchReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         disabledPatchReq.Content = JsonContent.Create(new { isActive = false });
         var disabledPatchRes = await client.SendAsync(disabledPatchReq);

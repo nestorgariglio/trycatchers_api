@@ -1,9 +1,9 @@
 namespace TryCatchers.Application.Health;
 
 /// <summary>
-/// Verifies connectivity to the configured MongoDB deployment.
+/// Verifies connectivity to the configured PostgreSQL database.
 /// </summary>
-public interface IMongoHealthChecker
+public interface IDatabaseHealthChecker
 {
     Task<bool> PingAsync(CancellationToken cancellationToken = default);
 }

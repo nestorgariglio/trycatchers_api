@@ -10,7 +10,7 @@ public static class ProfessionalsInfrastructureExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddScoped<IProfessionalRepository, MongoProfessionalRepository>();
+        services.AddScoped<IProfessionalRepository, EfProfessionalRepository>();
         return services;
     }
 }
