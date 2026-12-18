@@ -1,0 +1,16 @@
+using TryCatchers.Application.Appointments.DTOs;
+
+namespace TryCatchers.Application.Appointments.Interfaces;
+
+public interface IAppointmentService
+{
+    Task<AppointmentResponse> CreateWebAsync(
+        string currentUserId,
+        CreateAppointmentRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<AppointmentResponse> CreateStaffAsync(
+        string currentUserId,
+        CreateStaffAppointmentRequest request,
+        CancellationToken cancellationToken = default);
+}
