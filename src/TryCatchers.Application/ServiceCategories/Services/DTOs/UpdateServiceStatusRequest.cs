@@ -1,6 +1,9 @@
-﻿namespace TryCatchers.Application.Services.DTOs;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace TryCatchers.Application.Services.DTOs;
 
 public sealed class UpdateServiceStatusRequest
 {
-    public bool IsActive { get; init; }
+    [Required(ErrorMessage = "IsActive is required.")]
+    public bool? IsActive { get; init; }
 }

@@ -17,10 +17,10 @@ public sealed class MongoServiceRepository(IMongoDatabase database) : IServiceRe
         database.GetCollection<BsonDocument>(MongoCollections.ServiceCategories);
 
     public async Task<IReadOnlyList<Service>> ListAsync(
-        string? search,
-        string? categoryId,
-        bool includeInactive,
-        CancellationToken cancellationToken = default)
+     string? search,
+     string? categoryId,
+     bool includeInactive,
+     CancellationToken cancellationToken = default)
     {
         var filters = new List<FilterDefinition<BsonDocument>>();
 
@@ -47,15 +47,34 @@ public sealed class MongoServiceRepository(IMongoDatabase database) : IServiceRe
             .Sort(Builders<BsonDocument>.Sort.Ascending("name"))
             .ToListAsync(cancellationToken);
 
+        var categoryIds = documents
+    .Select(document => ReadString(document, "categoryId"))
+    .Where(id => ObjectId.TryParse(id, out _))
+    .Select(id => ObjectId.Parse(id))
+    .Distinct()
+    .ToList();
+
+        var categoryFilter = Builders<BsonDocument>.Filter.In("_id", categoryIds);
+
+        var categories = await _categories
+            .Find(categoryFilter)
+            .ToListAsync(cancellationToken);
+
+        var categoryNames = categories.ToDictionary(
+            category => category["_id"].AsObjectId.ToString(),
+            category => category.GetValue("name", string.Empty).AsString);
+
         var services = new List<Service>();
 
         foreach (var document in documents)
         {
             var service = MapToService(document);
 
-            service.CategoryName = await GetCategoryNameAsync(
+            service.CategoryName = categoryNames.TryGetValue(
                 service.CategoryId,
-                cancellationToken);
+                out var categoryName)
+                    ? categoryName
+                    : string.Empty;
 
             services.Add(service);
         }

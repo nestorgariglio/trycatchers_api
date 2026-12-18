@@ -67,10 +67,10 @@ public sealed class ServiceService(
         return MapToResponse(updated);
     }
 
-    public async Task<ServiceResponse> UpdateStatusAsync(
-        string id,
-        bool isActive,
-        CancellationToken cancellationToken = default)
+    public async Task<ServiceStatusResponse> UpdateStatusAsync(
+     string id,
+     bool isActive,
+     CancellationToken cancellationToken = default)
     {
         var updated = await repository.UpdateStatusAsync(
             id,
@@ -82,7 +82,9 @@ public sealed class ServiceService(
             throw new NotFoundException("SERVICE_NOT_FOUND", "Service not found.");
         }
 
-        return MapToResponse(updated);
+        return new ServiceStatusResponse(
+            updated.Id,
+            updated.IsActive);
     }
 
     private static ServiceResponse MapToResponse(Service service)

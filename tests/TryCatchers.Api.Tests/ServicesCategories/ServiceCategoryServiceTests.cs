@@ -1,8 +1,10 @@
 ﻿using MongoDB.Bson;
+using TryCatchers.Api.Tests.Services;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.ServiceCategories.DTOs;
 using TryCatchers.Application.ServiceCategories.Services;
 using TryCatchers.Domain.ServiceCategories;
+using TryCatchers.Domain.Services;
 
 namespace TryCatchers.Api.Tests.ServiceCategories;
 
@@ -100,5 +102,37 @@ public class ServiceCategoryServiceTests
             service.DeleteAsync(ObjectId.GenerateNewId().ToString()));
 
         Assert.Equal("CATEGORY_NOT_FOUND", ex.Code);
+    }
+    [Fact]
+    public async Task DeleteAsync_Throws409WhenCategoryHasServices()
+    {
+        var serviceRepository = new InMemoryServiceRepository();
+        var categoryRepository = new InMemoryServiceCategoryRepository(serviceRepository);
+
+        var category = new ServiceCategory
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            Name = "Peluqueria"
+        };
+
+        await categoryRepository.SeedAsync(category);
+
+        await serviceRepository.SeedAsync(new Service
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            CategoryId = category.Id,
+            Name = "Corte de cabello",
+            Description = "Corte",
+            DurationMinutes = 30,
+            Price = 5000,
+            IsActive = false
+        });
+
+        var service = new ServiceCategoryService(categoryRepository);
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.DeleteAsync(category.Id));
+
+        Assert.Equal("CATEGORY_HAS_SERVICES", ex.Code);
     }
 }

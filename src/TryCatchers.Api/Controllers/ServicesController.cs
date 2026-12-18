@@ -14,7 +14,7 @@ public sealed class ServicesController(IServiceService serviceService) : Control
 {
     [HttpGet]
     [AllowAnonymous]
-    [ProducesResponseType<IReadOnlyList<ServiceResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ServiceStatusResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ServiceResponse>>> List(
@@ -66,7 +66,7 @@ public sealed class ServicesController(IServiceService serviceService) : Control
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ApiErrorResponse>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ServiceResponse>> Update(
+    public async Task<ActionResult<ServiceStatusResponse>> UpdateStatus(
         string id,
         [FromBody] UpdateServiceRequest request,
         CancellationToken cancellationToken)
@@ -89,7 +89,7 @@ public sealed class ServicesController(IServiceService serviceService) : Control
     {
         var response = await serviceService.UpdateStatusAsync(
             id,
-            request.IsActive,
+           request.IsActive!.Value,
             cancellationToken);
 
         return Ok(response);

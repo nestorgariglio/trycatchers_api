@@ -19,8 +19,8 @@ public interface IServiceService
         UpdateServiceRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<ServiceResponse> UpdateStatusAsync(
-        string id,
-        bool isActive,
-        CancellationToken cancellationToken = default);
+    Task<ServiceStatusResponse> UpdateStatusAsync(
+     string id,
+     bool isActive,
+     CancellationToken cancellationToken = default);
 }

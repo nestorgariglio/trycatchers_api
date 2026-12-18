@@ -11,6 +11,7 @@ public sealed class CreateServiceRequest
     [StringLength(100, MinimumLength = 2)]
     public string Name { get; init; } = string.Empty;
 
+    [Required(ErrorMessage = "Description is required.")]
     public string Description { get; init; } = string.Empty;
 
     [Range(1, int.MaxValue, ErrorMessage = "Duration must be greater than zero.")]

@@ -8,7 +8,7 @@ using TryCatchers.Application.ServiceCategories.Interfaces;
 namespace TryCatchers.Api.Controllers;
 
 [ApiController]
-[Route("api/service-categories")]
+[Route("api/categories")]
 public sealed class ServiceCategoriesController(
     IServiceCategoryService categoryService) : ControllerBase
 {
