@@ -83,6 +83,7 @@ public sealed class MongoAvailabilityRepository(IMongoDatabase database) : IAvai
             .Find(Builders<BsonDocument>.Filter.Empty)
             .Project(Builders<BsonDocument>.Projection
                 .Include("timezone")
+                .Include("minCancellationHours")
                 .Include("schedule"))
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -165,7 +166,7 @@ public sealed class MongoAvailabilityRepository(IMongoDatabase database) : IAvai
             }
         }
 
-        return new BusinessScheduleInfo(timezone, days);
+        return new BusinessScheduleInfo(timezone, days, ReadInt(document, "minCancellationHours"));
     }
 
     internal static TimeOnly? ReadTime(BsonValue? value)

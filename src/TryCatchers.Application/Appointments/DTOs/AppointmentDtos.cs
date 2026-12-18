@@ -28,3 +28,8 @@ public sealed class CreateStaffAppointmentRequest : CreateAppointmentRequest
     public string ClientPhone { get; init; } = string.Empty;
 }
 
+public class CompleteAppointmentRequest
+{
+    [Required(ErrorMessage = "paymentMethod is required.")]
+    public string PaymentMethod { get; init; } = string.Empty;
+}
