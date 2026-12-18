@@ -67,7 +67,22 @@ internal sealed class EfAdminSeederHostedService(
         var existingUser = await userManager.FindByEmailAsync(normalizedEmail);
         if (existingUser is not null)
         {
-            if (!await userManager.IsInRoleAsync(existingUser, UserRoles.Admin))
+            var currentRoles = await userManager.GetRolesAsync(existingUser);
+            var nonAdminRoles = currentRoles
+                .Where(role => !string.Equals(role, UserRoles.Admin, StringComparison.Ordinal))
+                .ToArray();
+
+            if (nonAdminRoles.Length > 0)
+            {
+                var removeRolesResult = await userManager.RemoveFromRolesAsync(existingUser, nonAdminRoles);
+                if (!removeRolesResult.Succeeded)
+                {
+                    var message = string.Join("; ", removeRolesResult.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Failed to remove existing non-Admin roles: {message}");
+                }
+            }
+
+            if (!currentRoles.Contains(UserRoles.Admin, StringComparer.Ordinal))
             {
                 var addRoleResult = await userManager.AddToRoleAsync(existingUser, UserRoles.Admin);
                 if (!addRoleResult.Succeeded)

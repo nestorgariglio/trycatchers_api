@@ -163,6 +163,60 @@ public sealed class EfRepositoriesAndSeedersTests : IDisposable
         Assert.Equal("EMAIL_ALREADY_EXISTS", conflict.Code);
     }
 
+    [Theory]
+    [InlineData("user+tag@example.com")]
+    [InlineData("o'connor@example.com")]
+    [InlineData("test!1@example.com")]
+    public async Task EfUserRepository_CreateAsync_SupportsValidRfcEmailCharacters(string email)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasherService>();
+
+        var user = new User
+        {
+            Name = "Special Email",
+            Email = email,
+            Phone = "3794123456",
+            Role = UserRoles.Client,
+            IsActive = true
+        };
+        user.PasswordHash = hasher.HashPassword(user, "Password123!");
+
+        var created = await repository.CreateAsync(user);
+        Assert.Equal(email.ToLowerInvariant(), created.Email);
+        Assert.Equal(UserRoles.Client, created.Role);
+    }
+
+    [Fact]
+    public async Task EfAdminSeeder_PromotesExistingNonAdminUser_ToEffectiveAdminRole()
+    {
+        using (var setupScope = _serviceProvider.CreateScope())
+        {
+            var repo = setupScope.ServiceProvider.GetRequiredService<IUserRepository>();
+            await repo.CreateAsync(new User
+            {
+                Name = "Existing Client",
+                Email = "admin@trycatchers.local",
+                Phone = "3794000001",
+                PasswordHash = "hash",
+                Role = UserRoles.Client,
+                IsActive = true
+            });
+        }
+
+        foreach (var service in _serviceProvider.GetServices<IHostedService>())
+        {
+            await service.StartAsync(CancellationToken.None);
+        }
+
+        using var verifyScope = _serviceProvider.CreateScope();
+        var verifyRepo = verifyScope.ServiceProvider.GetRequiredService<IUserRepository>();
+        var promoted = await verifyRepo.GetByEmailAsync("admin@trycatchers.local");
+        Assert.NotNull(promoted);
+        Assert.Equal(UserRoles.Admin, promoted.Role);
+    }
+
     [Fact]
     public async Task EfProfessionalRepository_SupportsCreateListUpdateStatusToggleAndNullOnMissing()
     {

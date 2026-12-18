@@ -92,6 +92,7 @@ public sealed class EfUserRepository(
         }
         catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
+            dbContext.Entry(appUser).State = EntityState.Detached;
             throw new ConflictException("EMAIL_ALREADY_EXISTS", "A user with this email already exists.");
         }
 
@@ -118,6 +119,10 @@ public sealed class EfUserRepository(
             from userRole in userRoles.DefaultIfEmpty()
             join role in dbContext.Roles.AsNoTracking() on userRole.RoleId equals role.Id into roles
             from role in roles.DefaultIfEmpty()
+            orderby
+                role != null && role.Name == UserRoles.Admin ? 0 :
+                role != null && role.Name == UserRoles.Operator ? 1 :
+                role != null && role.Name == UserRoles.Client ? 2 : 3
             select new
             {
                 appUser.Id,

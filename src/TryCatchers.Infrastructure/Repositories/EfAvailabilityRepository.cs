@@ -54,6 +54,7 @@ public sealed class EfAvailabilityRepository(ApplicationDbContext dbContext) : I
     {
         var settings = await dbContext.BusinessSettings
             .AsNoTracking()
+            .OrderBy(b => b.Id)
             .Select(b => new
             {
                 b.Timezone,

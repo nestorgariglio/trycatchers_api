@@ -217,6 +217,22 @@ public class ApiFoundationTests
     }
 
     [Fact]
+    public async Task AuthSchemes_DefaultToJwtBearer_AndForwardedProtoAvoidsHttpsRedirectLoop()
+    {
+        await using var factory = CreateFactory(databaseHealthy: true, environment: "Production");
+        using var scope = factory.Services.CreateScope();
+        var schemeProvider = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider>();
+        Assert.Equal("Bearer", (await schemeProvider.GetDefaultAuthenticateSchemeAsync())?.Name);
+        Assert.Equal("Bearer", (await schemeProvider.GetDefaultChallengeSchemeAsync())?.Name);
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+        req.Headers.Add("X-Forwarded-Proto", "https");
+        var res = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+    }
+
+    [Fact]
     public async Task GlobalExceptionMiddleware_FormatsApiExceptionAsStandardJson()
     {
         var context = new DefaultHttpContext();
