@@ -10,7 +10,7 @@ public static class AppointmentsInfrastructureExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddScoped<IAppointmentRepository, MongoAppointmentRepository>();
+        services.AddScoped<IAppointmentRepository, EfAppointmentRepository>();
         return services;
     }
 }

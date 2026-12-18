@@ -40,6 +40,10 @@ public sealed class AppointmentRecord
 
     public PaymentMethod? PaymentMethod { get; set; }
 
+    public string? CompletedByUserId { get; set; }
+
+    public string? CancelledByUserId { get; set; }
+
     public DateTime? PaidAt { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

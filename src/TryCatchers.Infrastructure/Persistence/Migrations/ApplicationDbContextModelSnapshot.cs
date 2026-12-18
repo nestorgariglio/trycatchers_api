@@ -242,6 +242,10 @@ namespace TryCatchers.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("CancelledByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
                     b.Property<string>("ClientEmail")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
@@ -257,6 +261,10 @@ namespace TryCatchers.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)");
 
                     b.Property<string>("ClientUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("CompletedByUserId")
                         .HasMaxLength(450)
                         .HasColumnType("character varying(450)");
 

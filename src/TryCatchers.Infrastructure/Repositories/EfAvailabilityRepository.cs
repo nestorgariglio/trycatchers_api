@@ -58,6 +58,7 @@ public sealed class EfAvailabilityRepository(ApplicationDbContext dbContext) : I
             .Select(b => new
             {
                 b.Timezone,
+                b.MinCancellationHours,
                 Schedule = b.Schedule
                     .OrderBy(d => d.DayOfWeek)
                     .Select(d => new
@@ -88,7 +89,7 @@ public sealed class EfAvailabilityRepository(ApplicationDbContext dbContext) : I
                     .ToList()))
             .ToList();
 
-        return new BusinessScheduleInfo(settings.Timezone, schedule);
+        return new BusinessScheduleInfo(settings.Timezone, schedule, settings.MinCancellationHours);
     }
 
     public async Task<IReadOnlyList<TimeRange>> GetBusyIntervalsAsync(

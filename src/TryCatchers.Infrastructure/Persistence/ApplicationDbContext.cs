@@ -158,6 +158,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(x => x.PaymentMethod).HasConversion<string>().HasMaxLength(30);
+            entity.Property(x => x.CompletedByUserId).HasMaxLength(450);
+            entity.Property(x => x.CancelledByUserId).HasMaxLength(450);
 
             entity.HasOne(x => x.Service)
                 .WithMany()
