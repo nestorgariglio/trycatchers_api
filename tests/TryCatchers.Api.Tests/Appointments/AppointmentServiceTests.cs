@@ -288,4 +288,330 @@ public class AppointmentServiceTests
 
         Assert.Equal("UNAUTHORIZED", exception.Code);
     }
+
+    private static async Task SeedStaffAsync(
+        InMemoryUserRepository userRepository,
+        string role = UserRoles.Operator,
+        bool isActive = true)
+    {
+        await userRepository.SeedAsync(new User
+        {
+            Id = StaffUserId,
+            Name = "Operador",
+            Email = "ops@example.com",
+            Phone = "3794000001",
+            PasswordHash = "hash",
+            Role = role,
+            IsActive = isActive
+        });
+    }
+
+    private static Appointment SeedAppointment(
+        InMemoryAppointmentRepository repository,
+        string id = "appt-1",
+        AppointmentStatus status = AppointmentStatus.Pending,
+        string? clientUserId = ClientUserId,
+        string date = "2026-12-18",
+        string startTime = "09:00",
+        int durationMinutes = 30)
+    {
+        var start = At(startTime);
+        var appointment = new Appointment
+        {
+            Id = id,
+            Date = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+            StartTime = start,
+            EndTime = start.AddMinutes(durationMinutes),
+            Service = new AppointmentServiceSnapshot("svc", "Corte", durationMinutes, 5000m),
+            Professional = new AppointmentProfessionalSnapshot("pro", "Lucas"),
+            Client = new AppointmentClientSnapshot(clientUserId, "Ana Cliente", "3794111222"),
+            Source = AppointmentSource.Web,
+            CreatedByUserId = clientUserId ?? StaffUserId,
+            Status = status,
+            PaymentMethod = status == AppointmentStatus.Completed ? PaymentMethod.Efectivo : null,
+            CompletedByUserId = status == AppointmentStatus.Completed ? StaffUserId : null,
+            CancelledByUserId = status == AppointmentStatus.Cancelled ? StaffUserId : null,
+            CreatedAt = UtcNow.AddDays(-1),
+            UpdatedAt = UtcNow.AddDays(-1)
+        };
+
+        repository.Existing.Add(appointment);
+        return appointment;
+    }
+
+    [Fact]
+    public async Task CompleteAsync_ByOperator_CompletesPendingAppointment_WithPaymentAndAudit()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository);
+        var service = CreateService(repository, userRepository);
+
+        var response = await service.CompleteAsync(
+            StaffUserId,
+            "appt-1",
+            new CompleteAppointmentRequest { PaymentMethod = "  tarjetaDebito " });
+
+        Assert.Equal("Completed", response.Status);
+        Assert.Equal("TarjetaDebito", response.PaymentMethod);
+        Assert.Equal(StaffUserId, response.CompletedByUserId);
+        Assert.Null(response.CancelledByUserId);
+        Assert.Equal(UtcNow, response.UpdatedAt);
+        Assert.Equal(AppointmentStatus.Completed, repository.Existing[0].Status);
+        Assert.Equal(PaymentMethod.TarjetaDebito, repository.Existing[0].PaymentMethod);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_ByAdmin_CompletesPendingAppointment()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository, UserRoles.Admin);
+        var service = CreateService(repository, userRepository);
+
+        var response = await service.CompleteAsync(
+            StaffUserId,
+            "appt-1",
+            new CompleteAppointmentRequest { PaymentMethod = "Efectivo" });
+
+        Assert.Equal("Completed", response.Status);
+        Assert.Equal(StaffUserId, response.CompletedByUserId);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Bitcoin")]
+    [InlineData("1")]
+    public async Task CompleteAsync_WithInvalidPaymentMethod_ThrowsValidationError(string paymentMethod)
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository);
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.CompleteAsync(
+                StaffUserId,
+                "appt-1",
+                new CompleteAppointmentRequest { PaymentMethod = paymentMethod }));
+
+        Assert.Equal("VALIDATION_ERROR", exception.Code);
+        Assert.Equal(AppointmentStatus.Pending, repository.Existing[0].Status);
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.Cancelled)]
+    public async Task CompleteAsync_WhenNotPending_ThrowsConflict(AppointmentStatus status)
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository, status: status);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository);
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.CompleteAsync(
+                StaffUserId,
+                "appt-1",
+                new CompleteAppointmentRequest { PaymentMethod = "Efectivo" }));
+
+        Assert.Equal("APPOINTMENT_NOT_PENDING", exception.Code);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenAppointmentMissing_ThrowsNotFound()
+    {
+        var repository = CreateRepository();
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository);
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            service.CompleteAsync(
+                StaffUserId,
+                "missing",
+                new CompleteAppointmentRequest { PaymentMethod = "Efectivo" }));
+
+        Assert.Equal("APPOINTMENT_NOT_FOUND", exception.Code);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_ByClient_IsForbidden()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.CompleteAsync(
+                ClientUserId,
+                "appt-1",
+                new CompleteAppointmentRequest { PaymentMethod = "Efectivo" }));
+
+        Assert.Equal("FORBIDDEN", exception.Code);
+        Assert.Equal(AppointmentStatus.Pending, repository.Existing[0].Status);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ByOwnerClient_WithinWindow_CancelsAppointment()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var response = await service.CancelAsync(ClientUserId, "appt-1");
+
+        Assert.Equal("Cancelled", response.Status);
+        Assert.Equal(ClientUserId, response.CancelledByUserId);
+        Assert.Null(response.CompletedByUserId);
+        Assert.Equal(UtcNow, response.UpdatedAt);
+        Assert.Equal(AppointmentStatus.Cancelled, repository.Existing[0].Status);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ByClient_InsideNoticeWindow_ThrowsConflict()
+    {
+        var repository = CreateRepository();
+        repository.BusinessSettings = new BusinessScheduleInfo(
+            Timezone,
+            repository.BusinessSettings!.Schedule,
+            MinCancellationHours: 48);
+        SeedAppointment(repository);
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.CancelAsync(ClientUserId, "appt-1"));
+
+        Assert.Equal("CANCELLATION_WINDOW_EXCEEDED", exception.Code);
+        Assert.Equal(AppointmentStatus.Pending, repository.Existing[0].Status);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ByClient_AfterStart_ThrowsConflict()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(
+            repository,
+            date: "2026-12-16",
+            startTime: "09:00");
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.CancelAsync(ClientUserId, "appt-1"));
+
+        Assert.Equal("CANCELLATION_WINDOW_EXCEEDED", exception.Code);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ByClient_OnAnotherClientsAppointment_IsForbidden()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository, clientUserId: "someone-else");
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.CancelAsync(ClientUserId, "appt-1"));
+
+        Assert.Equal("FORBIDDEN", exception.Code);
+        Assert.Equal(AppointmentStatus.Pending, repository.Existing[0].Status);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ByClient_OnStaffAppointmentWithNullClient_IsForbidden()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository, clientUserId: null);
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.CancelAsync(ClientUserId, "appt-1"));
+
+        Assert.Equal("FORBIDDEN", exception.Code);
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.Cancelled)]
+    public async Task CancelAsync_WhenNotPending_ThrowsConflict(AppointmentStatus status)
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository, status: status);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository);
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(() =>
+            service.CancelAsync(StaffUserId, "appt-1"));
+
+        Assert.Equal("APPOINTMENT_NOT_PENDING", exception.Code);
+    }
+
+    [Theory]
+    [InlineData(UserRoles.Operator)]
+    [InlineData(UserRoles.Admin)]
+    public async Task CancelAsync_ByStaff_CancelsPendingAppointment_EvenAfterStart(string role)
+    {
+        var repository = CreateRepository();
+        SeedAppointment(
+            repository,
+            date: "2026-12-16",
+            startTime: "08:00",
+            clientUserId: null);
+        var userRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(userRepository, role);
+        var service = CreateService(repository, userRepository);
+
+        var response = await service.CancelAsync(StaffUserId, "appt-1");
+
+        Assert.Equal("Cancelled", response.Status);
+        Assert.Equal(StaffUserId, response.CancelledByUserId);
+        Assert.Equal(AppointmentStatus.Cancelled, repository.Existing[0].Status);
+    }
+
+    [Fact]
+    public async Task CancelAsync_WhenAppointmentMissing_ThrowsNotFound()
+    {
+        var repository = CreateRepository();
+        var userRepository = await CreateUserRepositoryAsync();
+        var service = CreateService(repository, userRepository);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            service.CancelAsync(ClientUserId, "missing"));
+
+        Assert.Equal("APPOINTMENT_NOT_FOUND", exception.Code);
+    }
+
+    [Fact]
+    public async Task CompleteAndCancelAsync_WhenActorIsMissingOrInactive_AreRejected()
+    {
+        var repository = CreateRepository();
+        SeedAppointment(repository);
+        var service = CreateService(repository, new InMemoryUserRepository());
+
+        var missing = await Assert.ThrowsAsync<UnauthorizedException>(() =>
+            service.CancelAsync(StaffUserId, "appt-1"));
+        Assert.Equal("UNAUTHORIZED", missing.Code);
+
+        var inactiveRepository = await CreateUserRepositoryAsync();
+        await SeedStaffAsync(inactiveRepository, isActive: false);
+        var inactiveService = CreateService(repository, inactiveRepository);
+
+        var inactive = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            inactiveService.CompleteAsync(
+                StaffUserId,
+                "appt-1",
+                new CompleteAppointmentRequest { PaymentMethod = "Efectivo" }));
+        Assert.Equal("ACCOUNT_INACTIVE", inactive.Code);
+    }
 }

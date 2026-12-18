@@ -13,4 +13,15 @@ public interface IAppointmentService
         string currentUserId,
         CreateStaffAppointmentRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<AppointmentResponse> CompleteAsync(
+        string currentUserId,
+        string appointmentId,
+        CompleteAppointmentRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<AppointmentResponse> CancelAsync(
+        string currentUserId,
+        string appointmentId,
+        CancellationToken cancellationToken = default);
 }

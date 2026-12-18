@@ -376,4 +376,253 @@ public class AppointmentsEndpointsTests
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("VALIDATION_ERROR", json.GetProperty("code").GetString());
     }
+
+    private static Appointment SeedAppointment(
+        InMemoryAppointmentRepository repository,
+        string id,
+        string? clientUserId,
+        string date = "2026-12-18",
+        string startTime = "09:00",
+        AppointmentStatus status = AppointmentStatus.Pending)
+    {
+        var start = At(startTime);
+        var appointment = new Appointment
+        {
+            Id = id,
+            Date = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+            StartTime = start,
+            EndTime = start.AddMinutes(30),
+            Service = new AppointmentServiceSnapshot("svc", "Corte", 30, 5000m),
+            Professional = new AppointmentProfessionalSnapshot("pro", "Lucas"),
+            Client = new AppointmentClientSnapshot(clientUserId, "Ana Cliente", "3794111222"),
+            Source = AppointmentSource.Web,
+            CreatedByUserId = clientUserId ?? "staff",
+            Status = status,
+            PaymentMethod = status == AppointmentStatus.Completed ? PaymentMethod.Efectivo : null,
+            CompletedByUserId = status == AppointmentStatus.Completed ? "staff" : null,
+            CancelledByUserId = status == AppointmentStatus.Cancelled ? "staff" : null,
+            CreatedAt = UtcNow.AddDays(-1),
+            UpdatedAt = UtcNow.AddDays(-1)
+        };
+
+        repository.Existing.Add(appointment);
+        return appointment;
+    }
+
+    private static HttpRequestMessage AuthorizedPatch(string path, string token, object? body = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Patch, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return request;
+    }
+
+    [Fact]
+    public async Task CompleteAppointment_OperatorCompletesPending_Returns200WithAuditFields()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        var (token, operatorId) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "operator@example.com",
+            UserRoles.Operator);
+        SeedAppointment(appointmentRepository, "appt-1", null);
+
+        using var request = AuthorizedPatch(
+            "/api/appointments/appt-1/complete",
+            token,
+            new { paymentMethod = "Efectivo" });
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Completed", json.GetProperty("status").GetString());
+        Assert.Equal("Efectivo", json.GetProperty("paymentMethod").GetString());
+        Assert.Equal(operatorId, json.GetProperty("completedByUserId").GetString());
+
+        var stored = appointmentRepository.Existing.Single();
+        Assert.Equal(AppointmentStatus.Completed, stored.Status);
+        Assert.Equal(PaymentMethod.Efectivo, stored.PaymentMethod);
+    }
+
+    [Fact]
+    public async Task CompleteAppointment_ClientIsForbidden_AndAnonymousUnauthorized()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        SeedAppointment(appointmentRepository, "appt-1", "someone");
+
+        using var anonymous = new HttpRequestMessage(HttpMethod.Patch, "/api/appointments/appt-1/complete")
+        {
+            Content = JsonContent.Create(new { paymentMethod = "Efectivo" })
+        };
+        var anonymousResponse = await client.SendAsync(anonymous);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+        var (token, _) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "client@example.com",
+            UserRoles.Client);
+        using var clientRequest = AuthorizedPatch(
+            "/api/appointments/appt-1/complete",
+            token,
+            new { paymentMethod = "Efectivo" });
+
+        var clientResponse = await client.SendAsync(clientRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, clientResponse.StatusCode);
+        Assert.Equal(AppointmentStatus.Pending, appointmentRepository.Existing.Single().Status);
+    }
+
+    [Fact]
+    public async Task CompleteAppointment_WithoutValidPaymentMethodOrOnNonPending_ReturnsErrors()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        var (token, _) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "operator@example.com",
+            UserRoles.Operator);
+        SeedAppointment(appointmentRepository, "appt-1", null);
+        SeedAppointment(
+            appointmentRepository,
+            "appt-completed",
+            null,
+            status: AppointmentStatus.Completed);
+
+        using var invalid = AuthorizedPatch(
+            "/api/appointments/appt-1/complete",
+            token,
+            new { paymentMethod = "Bitcoin" });
+        var invalidResponse = await client.SendAsync(invalid);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+
+        using var conflict = AuthorizedPatch(
+            "/api/appointments/appt-completed/complete",
+            token,
+            new { paymentMethod = "Efectivo" });
+        var conflictResponse = await client.SendAsync(conflict);
+        Assert.Equal(HttpStatusCode.Conflict, conflictResponse.StatusCode);
+        var json = await conflictResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("APPOINTMENT_NOT_PENDING", json.GetProperty("code").GetString());
+
+        using var missing = AuthorizedPatch(
+            "/api/appointments/does-not-exist/complete",
+            token,
+            new { paymentMethod = "Efectivo" });
+        var missingResponse = await client.SendAsync(missing);
+        Assert.Equal(HttpStatusCode.NotFound, missingResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelAppointment_OwnerClientCancelsPendingInsideWindow_Returns200()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        var (token, clientId) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "client@example.com",
+            UserRoles.Client);
+        SeedAppointment(appointmentRepository, "appt-1", clientId);
+
+        using var request = AuthorizedPatch("/api/appointments/appt-1/cancel", token);
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Cancelled", json.GetProperty("status").GetString());
+        Assert.Equal(clientId, json.GetProperty("cancelledByUserId").GetString());
+
+        var stored = appointmentRepository.Existing.Single();
+        Assert.Equal(AppointmentStatus.Cancelled, stored.Status);
+        Assert.Equal(clientId, stored.CancelledByUserId);
+    }
+
+    [Fact]
+    public async Task CancelAppointment_AnotherClientIsForbidden_AndInsideNoticeWindowReturns409()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        var (clientToken, clientId) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "client@example.com",
+            UserRoles.Client);
+        var (otherToken, _) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "other@example.com",
+            UserRoles.Client);
+
+        SeedAppointment(appointmentRepository, "appt-1", clientId);
+        SeedAppointment(appointmentRepository, "appt-notice", clientId);
+        appointmentRepository.BusinessSettings = new BusinessScheduleInfo(
+            Timezone,
+            appointmentRepository.BusinessSettings!.Schedule,
+            MinCancellationHours: 48);
+
+        using var foreign = AuthorizedPatch("/api/appointments/appt-1/cancel", otherToken);
+        var foreignResponse = await client.SendAsync(foreign);
+        Assert.Equal(HttpStatusCode.Forbidden, foreignResponse.StatusCode);
+
+        using var tooLate = AuthorizedPatch("/api/appointments/appt-notice/cancel", clientToken);
+        var tooLateResponse = await client.SendAsync(tooLate);
+        Assert.Equal(HttpStatusCode.Conflict, tooLateResponse.StatusCode);
+        var json = await tooLateResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("CANCELLATION_WINDOW_EXCEEDED", json.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task CancelAppointment_OperatorCancelsPendingAfterStart_Returns200()
+    {
+        var userRepository = new InMemoryUserRepository();
+        var appointmentRepository = CreateRepository();
+        await using var factory = CreateFactory(userRepository, appointmentRepository);
+        var client = factory.CreateClient();
+
+        var (token, operatorId) = await SeedAndLoginAsync(
+            client,
+            userRepository,
+            "operator@example.com",
+            UserRoles.Operator);
+        SeedAppointment(
+            appointmentRepository,
+            "appt-1",
+            clientUserId: null,
+            date: "2026-12-16",
+            startTime: "08:00");
+
+        using var request = AuthorizedPatch("/api/appointments/appt-1/cancel", token);
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Cancelled", json.GetProperty("status").GetString());
+        Assert.Equal(operatorId, json.GetProperty("cancelledByUserId").GetString());
+        Assert.Equal(AppointmentStatus.Cancelled, appointmentRepository.Existing.Single().Status);
+    }
 }

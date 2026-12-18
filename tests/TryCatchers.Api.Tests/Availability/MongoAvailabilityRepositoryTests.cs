@@ -13,6 +13,7 @@ public class MongoAvailabilityRepositoryTests
         var document = new BsonDocument
         {
             { "timezone", "America/Argentina/Buenos_Aires" },
+            { "minCancellationHours", 24 },
             {
                 "schedule", new BsonArray
                 {
@@ -54,6 +55,7 @@ public class MongoAvailabilityRepositoryTests
         var settings = MongoAvailabilityRepository.MapBusinessSettings(document);
 
         Assert.Equal("America/Argentina/Buenos_Aires", settings.Timezone);
+        Assert.Equal(24, settings.MinCancellationHours);
         Assert.Equal(3, settings.Schedule.Count);
 
         var monday = settings.Schedule[0];

@@ -20,4 +20,17 @@ public interface IAppointmentRepository
 
     Task<Appointment> CreateAsync(
         Appointment appointment, CancellationToken cancellationToken = default);
+
+    Task<Appointment?> GetByIdAsync(
+        string appointmentId, CancellationToken cancellationToken = default);
+
+    Task<bool> TryTransitionAsync(
+        string appointmentId,
+        AppointmentStatus expectedStatus,
+        AppointmentStatus newStatus,
+        PaymentMethod? paymentMethod,
+        string? completedByUserId,
+        string? cancelledByUserId,
+        DateTime updatedAt,
+        CancellationToken cancellationToken = default);
 }

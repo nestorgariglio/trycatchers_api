@@ -8,4 +8,7 @@ public sealed record ServiceAvailability(string Id, int DurationMinutes, bool Is
 
 public sealed record BusinessScheduleDay(int DayOfWeek, bool IsOpen, IReadOnlyList<TimeRange> Shifts);
 
-public sealed record BusinessScheduleInfo(string Timezone, IReadOnlyList<BusinessScheduleDay> Schedule);
+public sealed record BusinessScheduleInfo(
+    string Timezone,
+    IReadOnlyList<BusinessScheduleDay> Schedule,
+    int MinCancellationHours = 0);

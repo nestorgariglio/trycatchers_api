@@ -122,17 +122,7 @@ public sealed class AppointmentService(
 
         if (!isStaff)
         {
-            clientUser = await userRepository.GetByIdAsync(normalizedUserId, cancellationToken);
-
-            if (clientUser is null)
-            {
-                throw new UnauthorizedException("UNAUTHORIZED", "Authentication is required.");
-            }
-
-            if (!clientUser.IsActive)
-            {
-                throw new ForbiddenException("ACCOUNT_INACTIVE", "The account is inactive.");
-            }
+            clientUser = await GetActorAsync(normalizedUserId, cancellationToken);
         }
 
         if (!AppointmentCreationRules.TryCreateInterval(startTime, service.DurationMinutes, out var interval))
@@ -210,6 +200,209 @@ public sealed class AppointmentService(
 
         var created = await repository.CreateAsync(appointment, cancellationToken);
         return MapToResponse(created);
+    }
+
+    public async Task<AppointmentResponse> CompleteAsync(
+        string currentUserId,
+        string appointmentId,
+        CompleteAppointmentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var actor = await GetActorAsync(currentUserId, cancellationToken);
+
+        if (!IsStaffRole(actor.Role))
+        {
+            throw new ForbiddenException("FORBIDDEN", "Only staff can complete appointments.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.PaymentMethod))
+        {
+            throw new BadRequestException("VALIDATION_ERROR", "paymentMethod is required.");
+        }
+
+        var paymentMethod = ParsePaymentMethod(request.PaymentMethod);
+        var appointment = await GetAppointmentAsync(appointmentId, cancellationToken);
+
+        if (!AppointmentLifecycleRules.CanComplete(appointment.Status))
+        {
+            throw new ConflictException(
+                "APPOINTMENT_NOT_PENDING",
+                "Only pending appointments can be completed.");
+        }
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var transitioned = await repository.TryTransitionAsync(
+            appointment.Id,
+            AppointmentStatus.Pending,
+            AppointmentStatus.Completed,
+            paymentMethod,
+            actor.Id,
+            cancelledByUserId: null,
+            utcNow,
+            cancellationToken);
+
+        if (!transitioned)
+        {
+            throw new ConflictException(
+                "APPOINTMENT_NOT_PENDING",
+                "Only pending appointments can be completed.");
+        }
+
+        appointment.Status = AppointmentStatus.Completed;
+        appointment.PaymentMethod = paymentMethod;
+        appointment.CompletedByUserId = actor.Id;
+        appointment.UpdatedAt = utcNow;
+
+        return MapToResponse(appointment);
+    }
+
+    public async Task<AppointmentResponse> CancelAsync(
+        string currentUserId,
+        string appointmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await GetActorAsync(currentUserId, cancellationToken);
+        var isStaff = IsStaffRole(actor.Role);
+
+        if (!isStaff && actor.Role != UserRoles.Client)
+        {
+            throw new ForbiddenException("FORBIDDEN", "The account cannot cancel appointments.");
+        }
+
+        var appointment = await GetAppointmentAsync(appointmentId, cancellationToken);
+
+        if (!AppointmentLifecycleRules.CanCancel(appointment.Status))
+        {
+            throw new ConflictException(
+                "APPOINTMENT_NOT_PENDING",
+                "Only pending appointments can be cancelled.");
+        }
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!isStaff)
+        {
+            if (appointment.Client.UserId != actor.Id)
+            {
+                throw new ForbiddenException(
+                    "FORBIDDEN",
+                    "Only the client who owns the appointment can cancel it.");
+            }
+
+            var settings = await repository.GetBusinessSettingsAsync(cancellationToken);
+
+            if (settings is null)
+            {
+                throw new NotFoundException(
+                    "BUSINESS_SETTINGS_NOT_FOUND",
+                    "Business settings not found.");
+            }
+
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(settings.Timezone);
+
+            if (!AppointmentLifecycleRules.CanCancelByClient(
+                    appointment.Status,
+                    appointment.Date,
+                    appointment.StartTime,
+                    utcNow,
+                    settings.MinCancellationHours,
+                    timeZone))
+            {
+                throw new ConflictException(
+                    "CANCELLATION_WINDOW_EXCEEDED",
+                    "The appointment cannot be cancelled within the required notice window.");
+            }
+        }
+
+        var transitioned = await repository.TryTransitionAsync(
+            appointment.Id,
+            AppointmentStatus.Pending,
+            AppointmentStatus.Cancelled,
+            paymentMethod: null,
+            completedByUserId: null,
+            cancelledByUserId: actor.Id,
+            utcNow,
+            cancellationToken);
+
+        if (!transitioned)
+        {
+            throw new ConflictException(
+                "APPOINTMENT_NOT_PENDING",
+                "Only pending appointments can be cancelled.");
+        }
+
+        appointment.Status = AppointmentStatus.Cancelled;
+        appointment.CancelledByUserId = actor.Id;
+        appointment.UpdatedAt = utcNow;
+
+        return MapToResponse(appointment);
+    }
+
+    private async Task<User> GetActorAsync(string currentUserId, CancellationToken cancellationToken)
+    {
+        var normalizedUserId = (currentUserId ?? string.Empty).Trim();
+
+        if (normalizedUserId.Length == 0)
+        {
+            throw new UnauthorizedException("UNAUTHORIZED", "Authentication is required.");
+        }
+
+        var user = await userRepository.GetByIdAsync(normalizedUserId, cancellationToken);
+
+        if (user is null)
+        {
+            throw new UnauthorizedException("UNAUTHORIZED", "Authentication is required.");
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenException("ACCOUNT_INACTIVE", "The account is inactive.");
+        }
+
+        return user;
+    }
+
+    private async Task<Appointment> GetAppointmentAsync(
+        string appointmentId,
+        CancellationToken cancellationToken)
+    {
+        var normalizedId = (appointmentId ?? string.Empty).Trim();
+
+        if (normalizedId.Length == 0)
+        {
+            throw new BadRequestException("VALIDATION_ERROR", "appointmentId is required.");
+        }
+
+        var appointment = await repository.GetByIdAsync(normalizedId, cancellationToken);
+
+        if (appointment is null)
+        {
+            throw new NotFoundException("APPOINTMENT_NOT_FOUND", "Appointment not found.");
+        }
+
+        return appointment;
+    }
+
+    private static bool IsStaffRole(string? role) =>
+        role == UserRoles.Admin || role == UserRoles.Operator;
+
+    private static PaymentMethod ParsePaymentMethod(string value)
+    {
+        var trimmed = value.Trim();
+
+        foreach (var name in Enum.GetNames<PaymentMethod>())
+        {
+            if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return Enum.Parse<PaymentMethod>(name);
+            }
+        }
+
+        throw new BadRequestException(
+            "VALIDATION_ERROR",
+            "paymentMethod must be one of: " + string.Join(", ", Enum.GetNames<PaymentMethod>()) + ".");
     }
 
     private static AppointmentResponse MapToResponse(Appointment appointment) =>
