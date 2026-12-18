@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using TryCatchers.Application.Auth.Interfaces;
 using TryCatchers.Application.Auth.Services;
+using TryCatchers.Application.Availability.Interfaces;
+using TryCatchers.Application.Availability.Services;
 using TryCatchers.Application.Professionals.Interfaces;
 using TryCatchers.Application.Professionals.Services;
 using TryCatchers.Application.BusinessSettings.Interfaces;
@@ -13,9 +15,11 @@ public static class ApplicationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProfessionalService, ProfessionalService>();
         services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
         return services;
     }
 }

@@ -5,6 +5,7 @@ using TryCatchers.Application;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Availability;
 using TryCatchers.Infrastructure.Configuration;
 using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Mongo;
@@ -52,6 +53,7 @@ builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddProfessionalsInfrastructure();
+builder.Services.AddAvailabilityInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
