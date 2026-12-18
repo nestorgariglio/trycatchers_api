@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.HttpOverrides;
 using TryCatchers.Api.Configuration;
 using TryCatchers.Api.Middleware;
 using TryCatchers.Application;
@@ -9,7 +10,6 @@ using TryCatchers.Infrastructure.Auth;
 using TryCatchers.Infrastructure.Availability;
 using TryCatchers.Infrastructure.Configuration;
 using TryCatchers.Infrastructure.Health;
-using TryCatchers.Infrastructure.Mongo;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
 using TryCatchers.Infrastructure.BusinessSettings;
@@ -17,6 +17,14 @@ using TryCatchers.Infrastructure.BusinessSettings;
 DotEnvLoader.LoadFromDefaultLocations();
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
+    Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port &&
+    int.TryParse(port, out _))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 const string CorsPolicyName = "FrontendCors";
 
 builder.Services.AddCors();
@@ -47,19 +55,26 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApplication();
-builder.Services.AddMongoDb();
+builder.Services.AddPostgresDb();
 builder.Services.AddBusinessSettingsInfrastructure();
-// Registered after AddMongoDb so index creation runs before the first seed write.
-builder.Services.AddMongoIndexes();
-builder.Services.AddSeeding();
 builder.Services.AddAuthInfrastructure();
+builder.Services.AddSeeding();
 builder.Services.AddProfessionalsInfrastructure();
 builder.Services.AddAvailabilityInfrastructure();
 builder.Services.AddAppointmentsInfrastructure();
 builder.Services.AddApiAuth();
-builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
+builder.Services.AddScoped<IDatabaseHealthChecker, PostgresHealthChecker>();
 
 var app = builder.Build();
+
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
 app.UseCors(CorsPolicyName);
 
 if (app.Environment.IsDevelopment())
@@ -70,7 +85,7 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/openapi/v1.json", "TryCatchers API v1");
     });
 }
-else
+else if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PORT")))
 {
     app.UseHttpsRedirection();
 }
@@ -81,7 +96,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.MapGet("/api/health", async (IMongoHealthChecker healthChecker, CancellationToken cancellationToken) =>
+app.MapGet("/api/health", async (IDatabaseHealthChecker healthChecker, CancellationToken cancellationToken) =>
 {
     var isConnected = await healthChecker.PingAsync(cancellationToken);
     if (!isConnected)

@@ -9,7 +9,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using MongoDB.Bson;
 using TryCatchers.Api.Tests.Appointments;
 using TryCatchers.Api.Tests.Auth;
 using TryCatchers.Api.Tests.Availability;
@@ -19,6 +18,7 @@ using TryCatchers.Application.Availability.DTOs;
 using TryCatchers.Domain.Appointments;
 using TryCatchers.Domain.Users;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Integration;
 
@@ -64,8 +64,7 @@ public class AppointmentsEndpointsTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = TestJwtSecret,
                     ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000"
@@ -103,7 +102,7 @@ public class AppointmentsEndpointsTests
     {
         var user = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = role + " User",
             Email = email,
             Phone = "3794000000",

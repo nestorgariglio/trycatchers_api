@@ -1,59 +1,54 @@
-using MongoDB.Bson;
+using TryCatchers.Infrastructure.Persistence.Entities;
 
 namespace TryCatchers.Infrastructure.Seeding;
 
 /// <summary>
-/// Default values for the singleton <c>business_settings</c> document required by the ERS.
-/// They are editable later from the Admin panel, so they only need to be a sensible starting point.
+/// Default values for the singleton <c>business_settings</c> row required by the ERS.
 /// </summary>
 public static class BusinessSettingsDefaults
 {
+    public const string SingletonId = "000000000000000000000001";
+
     public const string BusinessName = "TryCatchers";
 
     public const string Timezone = "America/Argentina/Buenos_Aires";
 
     public const int MinCancellationHours = 0;
 
-    /// <summary>
-    /// Fixed identifier for the singleton document. It makes the seed idempotent even when two
-    /// instances start at the same time: the second insert fails on the duplicate <c>_id</c>.
-    /// </summary>
-    public static readonly ObjectId SingletonId = ObjectId.Parse("000000000000000000000001");
-
-    public static BsonDocument CreateDocument()
+    public static BusinessSettingsRecord CreateEntity()
     {
-        var schedule = new BsonArray();
+        var schedule = new List<BusinessDayScheduleRecord>(7);
 
         for (var day = 0; day <= 6; day++)
         {
-            // dayOfWeek: 0 Sunday .. 6 Saturday. Default: open Monday to Saturday, closed on Sunday.
             var isOpen = day != 0;
-            var shifts = new BsonArray();
-
-            if (isOpen)
+            var daySchedule = new BusinessDayScheduleRecord
             {
-                shifts.Add(new BsonDocument
-                {
-                    { "openTime", "09:00" },
-                    { "closeTime", "18:00" }
-                });
-            }
+                BusinessSettingsId = SingletonId,
+                DayOfWeek = day,
+                IsOpen = isOpen,
+                Shifts = isOpen
+                    ?
+                    [
+                        new BusinessShiftRecord
+                        {
+                            OpenTime = new TimeOnly(9, 0),
+                            CloseTime = new TimeOnly(18, 0)
+                        }
+                    ]
+                    : []
+            };
 
-            schedule.Add(new BsonDocument
-            {
-                { "dayOfWeek", day },
-                { "isOpen", isOpen },
-                { "shifts", shifts }
-            });
+            schedule.Add(daySchedule);
         }
 
-        return new BsonDocument
+        return new BusinessSettingsRecord
         {
-            { "_id", SingletonId },
-            { "businessName", BusinessName },
-            { "timezone", Timezone },
-            { "minCancellationHours", MinCancellationHours },
-            { "schedule", schedule }
+            Id = SingletonId,
+            BusinessName = BusinessName,
+            Timezone = Timezone,
+            MinCancellationHours = MinCancellationHours,
+            Schedule = schedule
         };
     }
 }

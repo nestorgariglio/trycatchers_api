@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using MongoDB.Bson;
 using TryCatchers.Application.Professionals.Interfaces;
 using TryCatchers.Domain.Professionals;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Professionals;
 
@@ -14,7 +14,7 @@ internal sealed class InMemoryProfessionalRepository : IProfessionalRepository
         var stored = Clone(professional);
         if (string.IsNullOrWhiteSpace(stored.Id))
         {
-            stored.Id = ObjectId.GenerateNewId().ToString();
+            stored.Id = IdGenerator.NewId();
         }
 
         _professionalsById[stored.Id] = stored;
@@ -36,9 +36,9 @@ internal sealed class InMemoryProfessionalRepository : IProfessionalRepository
     public Task<Professional> CreateAsync(Professional professional, CancellationToken cancellationToken = default)
     {
         var stored = Clone(professional);
-        stored.Id = ObjectId.TryParse(professional.Id, out var parsed)
-            ? parsed.ToString()
-            : ObjectId.GenerateNewId().ToString();
+        stored.Id = string.IsNullOrWhiteSpace(professional.Id)
+            ? IdGenerator.NewId()
+            : professional.Id;
         _professionalsById[stored.Id] = stored;
         return Task.FromResult(Clone(stored));
     }
@@ -50,7 +50,7 @@ internal sealed class InMemoryProfessionalRepository : IProfessionalRepository
         string phone,
         CancellationToken cancellationToken = default)
     {
-        if (!ObjectId.TryParse(id, out var parsed) || !_professionalsById.TryGetValue(parsed.ToString(), out var existing))
+        if (!_professionalsById.TryGetValue(id, out var existing))
         {
             return Task.FromResult<Professional?>(null);
         }
@@ -63,7 +63,7 @@ internal sealed class InMemoryProfessionalRepository : IProfessionalRepository
 
     public Task<Professional?> UpdateStatusAsync(string id, bool isActive, CancellationToken cancellationToken = default)
     {
-        if (!ObjectId.TryParse(id, out var parsed) || !_professionalsById.TryGetValue(parsed.ToString(), out var existing))
+        if (!_professionalsById.TryGetValue(id, out var existing))
         {
             return Task.FromResult<Professional?>(null);
         }

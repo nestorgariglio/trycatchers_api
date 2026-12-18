@@ -486,5 +486,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local ODD task tracking
+odd/
+.neon
+
 # Local AI tooling artifacts (generated, contain machine-specific absolute paths)
 .atl/
+

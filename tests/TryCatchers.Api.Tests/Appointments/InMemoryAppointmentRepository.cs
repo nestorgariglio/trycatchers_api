@@ -1,8 +1,8 @@
-using MongoDB.Bson;
 using TryCatchers.Application.Appointments.DTOs;
 using TryCatchers.Application.Appointments.Interfaces;
 using TryCatchers.Application.Availability.DTOs;
 using TryCatchers.Domain.Appointments;
+using TryCatchers.Infrastructure.Persistence;
 
 namespace TryCatchers.Api.Tests.Appointments;
 
@@ -49,7 +49,7 @@ internal sealed class InMemoryAppointmentRepository : IAppointmentRepository
         Appointment appointment,
         CancellationToken cancellationToken = default)
     {
-        appointment.Id = ObjectId.GenerateNewId().ToString();
+        appointment.Id = IdGenerator.NewId();
         Created.Add(appointment);
         return Task.FromResult(appointment);
     }

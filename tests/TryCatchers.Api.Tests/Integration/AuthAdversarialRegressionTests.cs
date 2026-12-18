@@ -15,12 +15,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using MongoDB.Bson;
 using TryCatchers.Api.Tests.Auth;
 using TryCatchers.Application.Auth;
 using TryCatchers.Application.Auth.Interfaces;
 using TryCatchers.Domain.Users;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Persistence;
 using JwtRegisteredClaimNames = System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames;
 
 namespace TryCatchers.Api.Tests.Integration;
@@ -63,8 +63,7 @@ public class AuthAdversarialRegressionTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = TestJwtSecret,
                     ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000"
@@ -203,7 +202,7 @@ public class AuthAdversarialRegressionTests
     public async Task InvalidExpiredTamperedAndMissingSubTokens_Return401StandardEnvelope()
     {
         var repo = new InMemoryUserRepository();
-        var userId = ObjectId.GenerateNewId().ToString();
+        var userId = IdGenerator.NewId();
         await repo.SeedAsync(new User
         {
             Id = userId,
@@ -342,8 +341,7 @@ public class AuthAdversarialRegressionTests
                 {
                     config.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["MONGODB_URI"] = "mongodb://localhost:27017",
-                        ["MONGODB_DATABASE"] = "trycatchers_test",
+                        ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                         ["JWT_SECRET"] = secret,
                         ["JWT_EXPIRATION_MINUTES"] = exp
                     });

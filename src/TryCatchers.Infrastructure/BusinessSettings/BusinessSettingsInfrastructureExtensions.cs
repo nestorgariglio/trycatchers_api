@@ -8,7 +8,7 @@ public static class BusinessSettingsInfrastructureExtensions
     public static IServiceCollection AddBusinessSettingsInfrastructure(
         this IServiceCollection services)
     {
-        services.AddScoped<IBusinessSettingsRepository, BusinessSettingsRepository>();
+        services.AddScoped<IBusinessSettingsRepository, EfBusinessSettingsRepository>();
 
         return services;
     }

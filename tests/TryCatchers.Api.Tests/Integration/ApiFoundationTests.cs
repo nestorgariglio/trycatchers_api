@@ -3,28 +3,35 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using MongoDB.Driver;
+using Npgsql;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
 using TryCatchers.Api.Middleware;
+using TryCatchers.Infrastructure.Configuration;
+using TryCatchers.Infrastructure.Persistence;
+using TryCatchers.Infrastructure.Persistence.Entities;
 
 namespace TryCatchers.Api.Tests.Integration;
 
 public class ApiFoundationTests
 {
     private static WebApplicationFactory<Program> CreateFactory(
-        bool mongoHealthy = true,
+        bool databaseHealthy = true,
         string environment = "Development")
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -34,8 +41,7 @@ public class ApiFoundationTests
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["MONGODB_URI"] = "mongodb://localhost:27017",
-                    ["MONGODB_DATABASE"] = "trycatchers_test",
+                    ["DATABASE_URL"] = "Host=localhost;Database=trycatchers_test;Username=postgres;Password=postgres",
                     ["JWT_SECRET"] = "test-super-secret-jwt-key-at-least-32-chars!",
                     ["JWT_EXPIRATION_MINUTES"] = "60",
                     ["CORS_ALLOWED_ORIGINS"] = "http://localhost:3000,https://trycatchers.example.com"
@@ -43,16 +49,27 @@ public class ApiFoundationTests
             });
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IMongoHealthChecker>();
-                services.AddSingleton<IMongoHealthChecker>(new StubMongoHealthChecker(mongoHealthy));
+                var connection = new SqliteConnection("Data Source=:memory:");
+                connection.Open();
+                services.AddSingleton(connection);
+
+                services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
+                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+                services.RemoveAll<DbContextOptions>();
+                services.RemoveAll<ApplicationDbContext>();
+                services.AddDbContext<ApplicationDbContext>((sp, options) =>
+                    options.UseSqlite(sp.GetRequiredService<SqliteConnection>()));
+
+                services.RemoveAll<IDatabaseHealthChecker>();
+                services.AddSingleton<IDatabaseHealthChecker>(new StubDatabaseHealthChecker(databaseHealthy));
             });
         });
     }
 
     [Fact]
-    public async Task HealthEndpoint_ReturnsOkWithConnectedStatus_WhenMongoIsReachable()
+    public async Task HealthEndpoint_ReturnsOkWithConnectedStatus_WhenDatabaseIsReachable()
     {
-        await using var factory = CreateFactory(mongoHealthy: true);
+        await using var factory = CreateFactory(databaseHealthy: true);
         var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/health");
@@ -64,9 +81,9 @@ public class ApiFoundationTests
     }
 
     [Fact]
-    public async Task HealthEndpoint_Returns503WithStandardErrorEnvelope_WhenMongoIsUnreachable()
+    public async Task HealthEndpoint_Returns503WithStandardErrorEnvelope_WhenDatabaseIsUnreachable()
     {
-        await using var factory = CreateFactory(mongoHealthy: false);
+        await using var factory = CreateFactory(databaseHealthy: false);
         var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/health");
@@ -79,20 +96,26 @@ public class ApiFoundationTests
     }
 
     [Fact]
-    public void MongoServices_AreRegisteredAsSingletons()
+    public void PostgresAndIdentityServices_AreRegisteredAndResolveNeonConnectionUri()
     {
         using var factory = CreateFactory();
-        using var scope1 = factory.Services.CreateScope();
-        using var scope2 = factory.Services.CreateScope();
+        using var scope = factory.Services.CreateScope();
 
-        var client1 = scope1.ServiceProvider.GetRequiredService<IMongoClient>();
-        var client2 = scope2.ServiceProvider.GetRequiredService<IMongoClient>();
-        var db1 = scope1.ServiceProvider.GetRequiredService<IMongoDatabase>();
-        var db2 = scope2.ServiceProvider.GetRequiredService<IMongoDatabase>();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
 
-        Assert.Same(client1, client2);
-        Assert.Same(db1, db2);
-        Assert.Equal("trycatchers_test", db1.DatabaseNamespace.DatabaseName);
+        var normalized = PostgresConnectionStringResolver.Normalize(
+            "postgresql://neon_user:p%40ss%21@ep-cool-pooler.us-east-2.aws.neon.tech:5432/neondb?sslmode=require&channel_binding=require");
+
+        var npgsqlBuilder = new NpgsqlConnectionStringBuilder(normalized);
+        Assert.Equal("ep-cool-pooler.us-east-2.aws.neon.tech", npgsqlBuilder.Host);
+        Assert.Equal(5432, npgsqlBuilder.Port);
+        Assert.Equal("neondb", npgsqlBuilder.Database);
+        Assert.Equal("neon_user", npgsqlBuilder.Username);
+        Assert.Equal("p@ss!", npgsqlBuilder.Password);
+        Assert.Equal(SslMode.Require, npgsqlBuilder.SslMode);
+        Assert.Equal(ChannelBinding.Require, npgsqlBuilder.ChannelBinding);
     }
 
     [Fact]
@@ -118,7 +141,7 @@ public class ApiFoundationTests
     [Fact]
     public async Task Cors_HeaderIsPreservedOnErrorResponses()
     {
-        await using var factory = CreateFactory(mongoHealthy: false);
+        await using var factory = CreateFactory(databaseHealthy: false);
         var client = factory.CreateClient();
 
         using var req = new HttpRequestMessage(HttpMethod.Get, "/api/health");
@@ -131,37 +154,32 @@ public class ApiFoundationTests
     }
 
     [Fact]
-    public void Startup_FailsFast_WhenMongoConfigurationIsMissingOrMalformed()
+    public void Startup_FailsFast_WhenPostgresConfigurationIsMissingOrMalformed()
     {
-        using var missingFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        foreach (var badUrl in new[]
         {
-            builder.UseEnvironment("Production");
-            builder.ConfigureAppConfiguration((_, config) =>
+            "",
+            "not-a-valid-postgres-uri",
+            "postgres://localhost",
+            "mysql://user:pass@localhost/db"
+        })
+        {
+            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             {
-                config.AddInMemoryCollection(new Dictionary<string, string?>
+                builder.UseEnvironment("Production");
+                builder.ConfigureAppConfiguration((_, config) =>
                 {
-                    ["MONGODB_URI"] = "",
-                    ["MONGODB_DATABASE"] = ""
+                    config.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["DATABASE_URL"] = badUrl,
+                        ["ConnectionStrings:DefaultConnection"] = "",
+                        ["JWT_SECRET"] = "test-super-secret-jwt-key-at-least-32-chars!"
+                    });
                 });
             });
-        });
 
-        Assert.Throws<OptionsValidationException>(() => missingFactory.CreateClient());
-
-        using var malformedFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Production");
-            builder.ConfigureAppConfiguration((_, config) =>
-            {
-                config.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["MONGODB_URI"] = "not-a-valid-mongo-uri",
-                    ["MONGODB_DATABASE"] = "trycatchers_test"
-                });
-            });
-        });
-
-        Assert.Throws<OptionsValidationException>(() => malformedFactory.CreateClient());
+            Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+        }
     }
 
     [Fact]
@@ -196,6 +214,22 @@ public class ApiFoundationTests
 
         var swaggerRes = await client.GetAsync("/swagger/index.html");
         Assert.Equal(HttpStatusCode.OK, swaggerRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task AuthSchemes_DefaultToJwtBearer_AndForwardedProtoAvoidsHttpsRedirectLoop()
+    {
+        await using var factory = CreateFactory(databaseHealthy: true, environment: "Production");
+        using var scope = factory.Services.CreateScope();
+        var schemeProvider = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Authentication.IAuthenticationSchemeProvider>();
+        Assert.Equal("Bearer", (await schemeProvider.GetDefaultAuthenticateSchemeAsync())?.Name);
+        Assert.Equal("Bearer", (await schemeProvider.GetDefaultChallengeSchemeAsync())?.Name);
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+        req.Headers.Add("X-Forwarded-Proto", "https");
+        var res = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
     }
 
     [Fact]
@@ -303,7 +337,7 @@ public class ApiFoundationTests
         Assert.Equal("Email is required.", errors.GetProperty("clientEmail")[0].GetString());
     }
 
-    private sealed class StubMongoHealthChecker(bool healthy) : IMongoHealthChecker
+    private sealed class StubDatabaseHealthChecker(bool healthy) : IDatabaseHealthChecker
     {
         public Task<bool> PingAsync(CancellationToken cancellationToken = default) => Task.FromResult(healthy);
     }

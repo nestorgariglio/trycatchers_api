@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using MongoDB.Bson;
 using TryCatchers.Application.Auth.DTOs;
 using TryCatchers.Application.Auth.Interfaces;
 using TryCatchers.Application.Auth.Services;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Domain.Users;
 using TryCatchers.Infrastructure.Auth;
+using TryCatchers.Infrastructure.Persistence;
+using TryCatchers.Infrastructure.Persistence.Entities;
 
 namespace TryCatchers.Api.Tests.Auth;
 
@@ -63,7 +64,7 @@ public class AuthServiceTests
         var repository = new InMemoryUserRepository();
         await repository.SeedAsync(new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Existing",
             Email = "dup@example.com",
             Phone = "123456",
@@ -86,16 +87,16 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_VerifiesPasswordHashCreatedByAdminSeederBsonDocumentHasher()
+    public async Task LoginAsync_VerifiesPasswordHashCreatedByIdentityUserManagerHasher()
     {
-        var seederHasher = new PasswordHasher<BsonDocument>();
-        var seededDoc = new BsonDocument { { "email", "admin@trycatchers.local" } };
-        var seededHash = seederHasher.HashPassword(seededDoc, "AdminPass123!");
+        var seederHasher = new PasswordHasher<ApplicationUser>();
+        var seededUser = new ApplicationUser { Email = "admin@trycatchers.local" };
+        var seededHash = seederHasher.HashPassword(seededUser, "AdminPass123!");
 
         var repository = new InMemoryUserRepository();
         await repository.SeedAsync(new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Admin",
             Email = "admin@trycatchers.local",
             Phone = null,
@@ -123,7 +124,7 @@ public class AuthServiceTests
         var hasher = new IdentityPasswordHasherService();
         var user = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Client",
             Email = "client@example.com",
             Phone = "123456",
@@ -152,7 +153,7 @@ public class AuthServiceTests
         var hasher = new IdentityPasswordHasherService();
         var disabledUser = new User
         {
-            Id = ObjectId.GenerateNewId().ToString(),
+            Id = IdGenerator.NewId(),
             Name = "Disabled",
             Email = "disabled@example.com",
             Phone = "123456",
@@ -177,7 +178,7 @@ public class AuthServiceTests
     public async Task GetCurrentUserAsync_ThrowsForbidden_WhenAccountWasDisabled()
     {
         var repository = new InMemoryUserRepository();
-        var userId = ObjectId.GenerateNewId().ToString();
+        var userId = IdGenerator.NewId();
         await repository.SeedAsync(new User
         {
             Id = userId,
