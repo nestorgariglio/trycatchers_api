@@ -490,3 +490,7 @@ $RECYCLE.BIN/
 # Local ODD task tracking
 odd/
 .neon
+
+# Local AI tooling artifacts (generated, contain machine-specific absolute paths)
+.atl/
+

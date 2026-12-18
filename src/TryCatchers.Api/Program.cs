@@ -5,12 +5,14 @@ using TryCatchers.Api.Middleware;
 using TryCatchers.Application;
 using TryCatchers.Application.Exceptions;
 using TryCatchers.Application.Health;
+using TryCatchers.Infrastructure.Appointments;
 using TryCatchers.Infrastructure.Auth;
 using TryCatchers.Infrastructure.Availability;
 using TryCatchers.Infrastructure.Configuration;
 using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
+using TryCatchers.Infrastructure.BusinessSettings;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
@@ -54,10 +56,12 @@ builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApplication();
 builder.Services.AddPostgresDb();
+builder.Services.AddBusinessSettingsInfrastructure();
 builder.Services.AddAuthInfrastructure();
 builder.Services.AddSeeding();
 builder.Services.AddProfessionalsInfrastructure();
 builder.Services.AddAvailabilityInfrastructure();
+builder.Services.AddAppointmentsInfrastructure();
 builder.Services.AddApiAuth();
 builder.Services.AddScoped<IDatabaseHealthChecker, PostgresHealthChecker>();
 
