@@ -2,6 +2,14 @@
 
 Backend del sistema de reserva y gestión de turnos y servicios.
 
+## Acceso de evaluación
+
+Para revisar el panel de administración en producción:
+
+- Panel: https://trycatchers-front.vercel.app/panel
+- Correo: `admin@trycatchers.com`
+- Contraseña: `Admin123!`
+
 ## Documentación del proyecto
 
 - [Especificación de Requisitos (ERS)](./docs/ERS.md): lógica de negocio, roles, modelo de datos en MongoDB y criterios de aceptación.
