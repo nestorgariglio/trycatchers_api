@@ -486,3 +486,5 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+# Local AI tooling artifacts (generated, contain machine-specific absolute paths)
+.atl/
