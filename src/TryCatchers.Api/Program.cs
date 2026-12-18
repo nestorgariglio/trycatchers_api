@@ -11,11 +11,11 @@ using TryCatchers.Infrastructure.Health;
 using TryCatchers.Infrastructure.Mongo;
 using TryCatchers.Infrastructure.Professionals;
 using TryCatchers.Infrastructure.Seeding;
+using TryCatchers.Infrastructure.BusinessSettings;
 
 DotEnvLoader.LoadFromDefaultLocations();
 
 var builder = WebApplication.CreateBuilder(args);
-
 const string CorsPolicyName = "FrontendCors";
 
 builder.Services.AddCors();
@@ -47,6 +47,7 @@ builder.Services.AddControllers();
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApplication();
 builder.Services.AddMongoDb();
+builder.Services.AddBusinessSettingsInfrastructure();
 // Registered after AddMongoDb so index creation runs before the first seed write.
 builder.Services.AddMongoIndexes();
 builder.Services.AddSeeding();
@@ -57,7 +58,6 @@ builder.Services.AddApiAuth();
 builder.Services.AddSingleton<IMongoHealthChecker, MongoHealthChecker>();
 
 var app = builder.Build();
-
 app.UseCors(CorsPolicyName);
 
 if (app.Environment.IsDevelopment())

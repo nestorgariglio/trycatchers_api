@@ -5,7 +5,8 @@ using TryCatchers.Application.Availability.Interfaces;
 using TryCatchers.Application.Availability.Services;
 using TryCatchers.Application.Professionals.Interfaces;
 using TryCatchers.Application.Professionals.Services;
-
+using TryCatchers.Application.BusinessSettings.Interfaces;
+using TryCatchers.Application.BusinessSettings.Services;
 namespace TryCatchers.Application;
 
 public static class ApplicationServiceCollectionExtensions
@@ -17,6 +18,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProfessionalService, ProfessionalService>();
+        services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         return services;
     }
